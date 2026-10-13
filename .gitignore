@@ -11,3 +11,4 @@ __pycache__/
 # Données brutes (trop lourdes pour le dépôt)
 data/raw/*
 !data/raw/.gitkeep
+data/db.sqlite
