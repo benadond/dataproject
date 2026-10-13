@@ -1,14 +1,14 @@
 [project]
 name = "projet-data"
 version = "0.1.0"
-description = "Add your description here"
+description = "Dashboard Dash : le tribut de la Grande Guerre, commune par commune"
 readme = "README.md"
-requires-python = ">=3.14"
-dependencies = []
+requires-python = ">=3.12"
+dependencies = [
+    "dash>=4.4.1",
+    "pandas>=3.0.6",
+    "plotly>=7.1.0",
+]
 
-[project.scripts]
-projet-data = "projet_data:main"
-
-[build-system]
-requires = ["uv_build>=0.12.13,<0.13.0"]
-build-backend = "uv_build"
+[tool.uv]
+package = false
