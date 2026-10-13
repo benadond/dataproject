@@ -1,0 +1,13 @@
+# Environnement virtuel
+.venv/
+
+# Caches Python et outils
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Données brutes (trop lourdes pour le dépôt)
+data/raw/*
+!data/raw/.gitkeep
