@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pandas as pd
+from pyproj import Transformer
 
 import config
 
@@ -84,3 +85,64 @@ def ajouter_cles(soldats: pd.DataFrame) -> pd.DataFrame:
         soldats["id_naissance_departement_intitule"]
     )
     return soldats
+
+
+def table_correspondance(cassini: pd.DataFrame) -> pd.DataFrame:
+    """Associe chaque nom connu d'un lieu à son code INSEE actuel."""
+    tables = [
+        pd.DataFrame(
+            {
+                "commune": normaliser_noms(cassini[colonne]),
+                "departement": cassini["departement_1999"],
+                "code_insee": cassini["commune_mars_2021"],
+            }
+        )
+        for colonne in ["nom_1999", "nom_1801", "nom_an3", "nom_cassini"]
+    ]
+    correspondance = pd.concat(tables, ignore_index=True).dropna()
+    return correspondance.drop_duplicates(["commune", "departement"])
+
+
+def rattacher_cassini(
+    soldats: pd.DataFrame, cassini: pd.DataFrame
+) -> pd.DataFrame:
+    """Ajoute à chaque soldat le code INSEE actuel de sa commune."""
+    return soldats.merge(
+        table_correspondance(cassini),
+        on=["commune", "departement"],
+        how="left",
+    )
+
+
+def convertir_positions(positions: pd.Series) -> pd.DataFrame:
+    """Convertit des points Lambert 93 en latitude et longitude."""
+    coordonnees = (
+        positions.str.removeprefix("POINT(")
+        .str.removesuffix(")")
+        .str.split(" ", expand=True)
+        .astype(float)
+    )
+    transformateur = Transformer.from_crs(2154, 4326, always_xy=True)
+    lon, lat = transformateur.transform(coordonnees[0], coordonnees[1])
+    return pd.DataFrame({"lat": lat, "lon": lon}, index=positions.index)
+
+
+def communes_1911(cassini: pd.DataFrame) -> pd.DataFrame:
+    """Donne la population de 1911 et la position de chaque commune."""
+    lieux = cassini.copy()
+    lieux["pop_1911"] = pd.to_numeric(lieux["pop_1911_val"]).fillna(0)
+    lieux["position"] = lieux["position_1999"].fillna(
+        lieux["position_cassini"]
+    )
+    lieux = lieux.dropna(subset=["commune_mars_2021"])
+    lieux = lieux.sort_values("pop_1911", ascending=False)
+    communes = lieux.groupby("commune_mars_2021").agg(
+        nom=("nom_1999", "first"),
+        departement=("departement_1999", "first"),
+        pop_1911=("pop_1911", "sum"),
+        position=("position", "first"),
+    )
+    communes = communes[communes["pop_1911"] > 0].dropna()
+    communes = communes.join(convertir_positions(communes["position"]))
+    communes = communes.drop(columns="position").reset_index()
+    return communes.rename(columns={"commune_mars_2021": "code_insee"})

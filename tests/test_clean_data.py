@@ -7,10 +7,13 @@ import pandas as pd
 from src.utils.clean_data import (
     ajouter_cles,
     code_departement,
+    communes_1911,
     completer_communes,
+    convertir_positions,
     filtrer_soldats,
     lire_dossier_mpf,
     normaliser_noms,
+    rattacher_cassini,
 )
 
 
@@ -143,3 +146,61 @@ def test_ajouter_cles() -> None:
     resultat = ajouter_cles(soldats)
     assert resultat.loc[0, "commune"] == "la rochelle"
     assert resultat.loc[0, "departement"] == "17"
+
+
+def cassini_exemple() -> pd.DataFrame:
+    """Petite base Cassini : Cherbourg et Octeville forment une commune."""
+    return pd.DataFrame(
+        {
+            "nom_cassini": ["Cherbourg", "Octeville", "la Tache"],
+            "nom_an3": ["Cherbourg", "Octeville", "Latache"],
+            "nom_1801": ["Cherbourg", "Octeville", "La Tache"],
+            "nom_1999": ["Cherbourg", "Octeville", "La Tâche"],
+            "departement_1999": ["50", "50", "16"],
+            "commune_mars_2021": ["50129", "50129", "16378"],
+            "pop_1911_val": ["43731", "4193", None],
+            "position_1999": [
+                "POINT(366587.2 6958589.0)",
+                None,
+                "POINT(470000.0 6540000.0)",
+            ],
+            "position_cassini": [
+                "POINT(366101.1 6958280.3)",
+                "POINT(364664.8 6956881.5)",
+                None,
+            ],
+        },
+        dtype=pd.StringDtype(),
+    )
+
+
+def test_rattacher_cassini() -> None:
+    """Les soldats reçoivent le code INSEE, même avec un ancien nom."""
+    soldats = pd.DataFrame(
+        {
+            "commune": ["octeville", "latache", "inconnue"],
+            "departement": ["50", "16", "50"],
+        },
+        dtype=pd.StringDtype(),
+    )
+    resultat = rattacher_cassini(soldats, cassini_exemple())
+    assert len(resultat) == 3
+    assert resultat.loc[0, "code_insee"] == "50129"
+    assert resultat.loc[1, "code_insee"] == "16378"
+    assert pd.isna(resultat.loc[2, "code_insee"])
+
+
+def test_convertir_positions() -> None:
+    """Un point Lambert 93 de Paris est bien placé en latitude/longitude."""
+    positions = pd.Series(["POINT(652469 6862035)"], dtype=pd.StringDtype())
+    resultat = convertir_positions(positions)
+    assert resultat["lat"].round(1).tolist() == [48.9]
+    assert resultat["lon"].round(1).tolist() == [2.4]
+
+
+def test_communes_1911() -> None:
+    """Les populations s'additionnent et les lieux sans population partent."""
+    communes = communes_1911(cassini_exemple())
+    assert communes["code_insee"].tolist() == ["50129"]
+    assert communes.loc[0, "nom"] == "Cherbourg"
+    assert communes.loc[0, "pop_1911"] == 43731 + 4193
