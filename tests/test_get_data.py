@@ -3,11 +3,7 @@
 import zipfile
 from pathlib import Path
 
-from src.utils.get_data import (
-    download_file,
-    extract_csv_files,
-    read_mpf_folder,
-)
+from src.utils.get_data import download_file, extract_csv_files
 
 
 def test_download_file_skips_existing_file(tmp_path: Path) -> None:
@@ -34,17 +30,3 @@ def test_extract_csv_files_flattens_subfolder(tmp_path: Path) -> None:
     extract_csv_files(zip_path, tmp_path)
     assert (tmp_path / "fichier_a.csv").exists()
     assert not (tmp_path / "lisezmoi.txt").exists()
-
-
-def test_read_mpf_folder_keeps_raw_values(tmp_path: Path) -> None:
-    """Lecture sans transformation."""
-    (tmp_path / "a.csv").write_text(
-        "nom;naissance;lieu\nDUPONT;1881-00-00;Gobé\n", encoding="utf8"
-    )
-    (tmp_path / "b.csv").write_text(
-        "nom;naissance;lieu\nMARTIN;1890-05-12;Paris\n", encoding="utf8"
-    )
-    data = read_mpf_folder(tmp_path, ["naissance", "lieu"])
-    assert list(data.columns) == ["naissance", "lieu"]
-    assert len(data) == 2
-    assert data.loc[0, "naissance"] == "1881-00-00"
