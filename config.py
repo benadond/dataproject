@@ -94,6 +94,14 @@ ANCIENS_DEPARTEMENTS: dict[str, list[str]] = {
 }
 POP_MIN: int = 50
 
+# Tailles de commune en 1911 : (minimum inclus, maximum exclu)
+TRANCHES_POPULATION: dict[str, tuple[float, float]] = {
+    "Moins de 500 hab.": (0, 500),
+    "500 à 2 000 hab.": (500, 2_000),
+    "2 000 à 10 000 hab.": (2_000, 10_000),
+    "Plus de 10 000 hab.": (10_000, float("inf")),
+}
+
 HOST: str = "127.0.0.1"
 PORT: int = 8050
 DEBUG: bool = False

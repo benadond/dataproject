@@ -19,7 +19,8 @@ def creer_carte(communes: pd.DataFrame) -> Figure:
         center={"lat": 46.6, "lon": 2.5},
         map_style="carto-positron",
         labels={"taux": "Morts pour 1 000 hab."},
+        title="Morts pour la France pour 1 000 habitants de 1911",
     )
     figure.update_traces(marker={"size": 4})
-    figure.update_layout(margin={"l": 0, "r": 0, "t": 0, "b": 0})
+    figure.update_layout(margin={"l": 0, "r": 0, "t": 40, "b": 0})
     return figure

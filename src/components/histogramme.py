@@ -12,6 +12,7 @@ def creer_histogramme(communes: pd.DataFrame) -> Figure:
         x="taux",
         nbins=50,
         labels={"taux": "Morts pour 1 000 habitants"},
+        title="Répartition des communes selon leur taux de morts",
     )
     figure.update_layout(yaxis_title="Nombre de communes", bargap=0.05)
     return figure
