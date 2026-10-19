@@ -10,11 +10,12 @@ from src.utils.clean_data import enregistrer_tables
 from src.utils.common_functions import lire_table
 
 
-def test_creer_app() -> None:
-    """L'application Dash est créée avec une mise en page."""
-    app = creer_app()
+def test_creer_app(communes: pd.DataFrame) -> None:
+    """L'application Dash est créée avec une mise en page et un callback."""
+    app = creer_app(communes)
     assert isinstance(app, Dash)
     assert app.layout is not None
+    assert len(app.callback_map) == 1
 
 
 def test_lire_table(tmp_path: Path) -> None:

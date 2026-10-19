@@ -2,10 +2,15 @@
 
 import logging
 
+import pandas as pd
 from dash import Dash, html
 
 import config
+from src.components.footer import creer_footer
+from src.components.header import creer_header
+from src.pages.home import creer_page, enregistrer_callbacks
 from src.utils.clean_data import clean_data
+from src.utils.common_functions import lire_table
 from src.utils.get_data import get_data
 
 
@@ -16,10 +21,13 @@ def preparer_donnees() -> None:
         clean_data()
 
 
-def creer_app() -> Dash:
-    """Crée l'application Dash."""
+def creer_app(communes: pd.DataFrame) -> Dash:
+    """Crée l'application Dash à partir de la table des communes."""
     app = Dash(__name__)
-    app.layout = html.Div([html.H1("Le tribut de la Grande Guerre")])
+    app.layout = html.Div(
+        [creer_header(), creer_page(communes), creer_footer()]
+    )
+    enregistrer_callbacks(app, communes)
     return app
 
 
@@ -27,7 +35,8 @@ def main() -> None:
     """Prépare les données puis lance le serveur."""
     preparer_donnees()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
-    creer_app().run(host=config.HOST, port=config.PORT, debug=config.DEBUG)
+    communes = lire_table(config.TABLE_COMMUNES)
+    creer_app(communes).run(host=config.HOST, port=config.PORT, debug=config.DEBUG)
 
 
 if __name__ == "__main__":
