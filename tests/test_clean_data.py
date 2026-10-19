@@ -9,9 +9,10 @@ from src.utils.clean_data import (
     agreger_communes,
     ajouter_age,
     ajouter_cles,
+    ajouter_lieu_deces,
     code_departement,
     communes_1911,
-    completer_communes,
+    completer_soldats,
     convertir_positions,
     enregistrer_tables,
     extraire_annee,
@@ -72,32 +73,53 @@ def test_filtrage_soldats() -> None:
     ]
 
 
-def test_completer_communes() -> None:
-    """Les communes vides sont remplies par la saisie majoritaire."""
+def test_completer_soldats() -> None:
+    """Les valeurs vides sont remplies par la saisie majoritaire."""
     soldats = pd.DataFrame(
         {
             "lien_ark_fiche": ["f1", "f2", "f3"],
+            "naissance_jour_mois_annee": ["1890-01-01", None, None],
             "id_naissance_lieu_intitule": ["Bordeaux", None, None],
+            "deces_jour_mois_annee": ["1915-03-02", "0000-00-00", None],
+            "id_deces_departement_intitule": [None, None, None],
+            "id_deces_pays_intitule": [None, None, None],
+            "id_grade_intitule": ["soldat", None, None],
         },
         dtype=pd.StringDtype(),
     )
     annotations = pd.DataFrame(
         {
             "lien_ark_fiche": ["f1", "f2", "f2", "f2"],
+            "naissance_jour_mois_annee": [None, None, None, None],
             "id_naissance_lieu_intitule": [
                 "Talence",
                 "Brest",
                 "Brest",
                 "Brestt",
             ],
+            "deces_jour_mois_annee": [
+                "1916-01-01",
+                "1917-05-04",
+                "1917-05-04",
+                "0000-00-00",
+            ],
+            "id_deces_departement_intitule": [None, None, None, None],
+            "id_deces_pays_intitule": [None, None, None, None],
+            "id_grade_intitule": ["caporal", "sergent", None, None],
         },
         dtype=pd.StringDtype(),
     )
-    resultat = completer_communes(soldats, annotations)
-    communes = resultat["id_naissance_lieu_intitule"]
-    assert communes[0] == "Bordeaux"
-    assert communes[1] == "Brest"
-    assert pd.isna(communes[2])
+    resultat = completer_soldats(soldats, annotations)
+    assert resultat["id_naissance_lieu_intitule"].tolist()[:2] == [
+        "Bordeaux",
+        "Brest",
+    ]
+    assert resultat["deces_jour_mois_annee"].tolist()[:2] == [
+        "1915-03-02",
+        "1917-05-04",
+    ]
+    assert resultat["id_grade_intitule"].tolist()[:2] == ["soldat", "sergent"]
+    assert resultat.iloc[2, 1:].isna().all()
 
 
 def test_normaliser_noms() -> None:
@@ -195,6 +217,7 @@ def test_rattacher_cassini() -> None:
     assert resultat.loc[1, "code_insee"] == "16378"
     assert pd.isna(resultat.loc[2, "code_insee"])
     assert resultat.loc[3, "code_insee"] == "50129"
+    assert resultat["departement"].tolist() == ["50", "16", "50", "50"]
 
 
 def test_noms_uniques() -> None:
@@ -258,6 +281,22 @@ def test_ajouter_age() -> None:
     assert pd.isna(resultat.loc[1, "age"])
     assert pd.isna(resultat.loc[2, "age"])
     assert resultat.loc[2, "annee_deces"] == 1915
+
+
+def test_ajouter_lieu_deces() -> None:
+    """Le département de décès est codé et un mort en France le reste."""
+    soldats = pd.DataFrame(
+        {
+            "id_deces_departement_intitule": ["55 - Meuse", None, None],
+            "id_deces_pays_intitule": [None, "Belgique", None],
+        },
+        dtype=pd.StringDtype(),
+    )
+    resultat = ajouter_lieu_deces(soldats)
+    assert resultat.loc[0, "departement_deces"] == "55"
+    assert resultat["pays_deces"].tolist()[:2] == ["France", "Belgique"]
+    assert pd.isna(resultat.loc[1, "departement_deces"])
+    assert pd.isna(resultat.loc[2, "pays_deces"])
 
 
 def test_agreger_communes() -> None:

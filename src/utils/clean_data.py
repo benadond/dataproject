@@ -37,24 +37,26 @@ def filtrer_soldats(soldats: pd.DataFrame) -> pd.DataFrame:
     return soldats[masque].reset_index(drop=True)
 
 
-def commune_par_fiche(annotations: pd.DataFrame) -> pd.Series:
-    """Donne, pour chaque fiche, la commune la plus souvent saisie."""
+def valeur_par_fiche(annotations: pd.DataFrame, colonne: str) -> pd.Series:
+    """Donne, pour chaque fiche, la valeur la plus souvent saisie."""
     comptage = annotations.value_counts(
-        ["lien_ark_fiche", "id_naissance_lieu_intitule"]
+        ["lien_ark_fiche", colonne]
     ).reset_index()
     comptage = comptage.drop_duplicates("lien_ark_fiche")
-    return comptage.set_index("lien_ark_fiche")["id_naissance_lieu_intitule"]
+    return comptage.set_index("lien_ark_fiche")[colonne]
 
 
-def completer_communes(
+def completer_soldats(
     soldats: pd.DataFrame, annotations: pd.DataFrame
 ) -> pd.DataFrame:
-    """Remplit les communes de naissance vides avec les annotations."""
-    communes = soldats["lien_ark_fiche"].map(commune_par_fiche(annotations))
-    soldats = soldats.copy()
-    soldats["id_naissance_lieu_intitule"] = soldats[
-        "id_naissance_lieu_intitule"
-    ].fillna(communes)
+    """Remplit les informations manquantes avec les annotations."""
+    soldats = soldats.replace(config.DATE_INCONNUE, pd.NA)
+    annotations = annotations.replace(config.DATE_INCONNUE, pd.NA)
+    for colonne in config.COLONNES_A_COMPLETER:
+        valeurs = soldats["lien_ark_fiche"].map(
+            valeur_par_fiche(annotations, colonne)
+        )
+        soldats[colonne] = soldats[colonne].fillna(valeurs)
     return soldats
 
 
@@ -121,6 +123,11 @@ def rattacher_cassini(
     )
     secours = soldats["commune"].map(noms_uniques(correspondance))
     soldats["code_insee"] = soldats["code_insee"].fillna(secours)
+    codes = correspondance.drop_duplicates("code_insee")
+    departements = codes.set_index("code_insee")["departement"]
+    soldats["departement"] = (
+        soldats["code_insee"].map(departements).fillna(soldats["departement"])
+    )
     return soldats
 
 
@@ -162,6 +169,19 @@ def extraire_annee(dates: pd.Series) -> pd.Series:
     """Extrait l'année d'une date AAAA-MM-JJ, vide si elle est inconnue."""
     annees = pd.to_numeric(dates.str[:4])
     return annees.where(annees > 0)
+
+
+def ajouter_lieu_deces(soldats: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute le département et le pays de décès."""
+    soldats = soldats.copy()
+    soldats["departement_deces"] = code_departement(
+        soldats["id_deces_departement_intitule"]
+    )
+    pays = soldats["id_deces_pays_intitule"]
+    soldats["pays_deces"] = pays.where(
+        soldats["departement_deces"].isna(), "France"
+    )
+    return soldats
 
 
 def ajouter_age(soldats: pd.DataFrame) -> pd.DataFrame:
@@ -213,8 +233,9 @@ def clean_data() -> None:
         usecols=config.CASSINI_COLUMNS,
         dtype=pd.StringDtype(),
     )
-    soldats = ajouter_cles(completer_communes(soldats, annotations))
+    soldats = ajouter_cles(completer_soldats(soldats, annotations))
     soldats = ajouter_age(rattacher_cassini(soldats, cassini))
+    soldats = ajouter_lieu_deces(soldats)
     soldats = soldats.rename(columns={"id_grade_intitule": "grade"})
     colonnes = [
         "code_insee",
@@ -223,6 +244,8 @@ def clean_data() -> None:
         "annee_deces",
         "age",
         "grade",
+        "departement_deces",
+        "pays_deces",
     ]
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     enregistrer_tables(

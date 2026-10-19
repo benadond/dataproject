@@ -36,6 +36,8 @@ MPF_COLUMNS: list[str] = [
     "id_naissance_departement_intitule",
     "id_naissance_pays_intitule",
     "deces_jour_mois_annee",
+    "id_deces_departement_intitule",
+    "id_deces_pays_intitule",
     "id_grade_intitule",
     "id_unite_intitule",
 ]
@@ -44,12 +46,16 @@ ANNOTATIONS_DIR: Path = RAW_DIR / "mpf" / "Annotations"
 ANNOTATIONS_URLS: list[str] = [
     MPF_DOWNLOAD_URL.format(file_id=file_id) for file_id in (1463, 1464)
 ]
-ANNOTATIONS_COLUMNS: list[str] = [
-    "lien_ark_fiche",
+COLONNES_A_COMPLETER: list[str] = [
+    "naissance_jour_mois_annee",
     "id_naissance_lieu_intitule",
-    "id_naissance_departement_intitule",
-    "id_naissance_pays_intitule",
+    "deces_jour_mois_annee",
+    "id_deces_departement_intitule",
+    "id_deces_pays_intitule",
+    "id_grade_intitule",
 ]
+ANNOTATIONS_COLUMNS: list[str] = ["lien_ark_fiche", *COLONNES_A_COMPLETER]
+DATE_INCONNUE: str = "0000-00-00"
 
 CASSINI_URL: str = "https://didomena.ehess.fr/downloads/kd17cw827"
 CASSINI_FILE: Path = RAW_DIR / "lieux_cassini_devenus_communes.csv"
@@ -73,3 +79,6 @@ DEBUG: bool = False
 
 AGE_MIN: int = 15
 AGE_MAX: int = 60
+TABLE_COMMUNES: str = "communes"
+ALSACE_MOSELLE: list[str] = ["57", "67", "68"]
+POP_MIN: int = 50
