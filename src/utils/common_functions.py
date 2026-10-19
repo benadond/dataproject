@@ -41,3 +41,28 @@ def filtrer_communes(
         # surtout combattu dans l'armée allemande et sont absents de la base.
         masque &= ~communes["annexee_1914"]
     return communes[masque]
+
+
+def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
+    """Calcule le taux de morts de chaque taille de commune.
+
+    Le taux est pondéré par la population (total des morts sur total des
+    habitants) : il compare des groupes de Français, pas des moyennes de
+    communes.
+    """
+    bornes = [minimum for minimum, _ in config.TRANCHES_POPULATION.values()]
+    tranche = pd.cut(
+        communes["pop_1911"],
+        bins=[*bornes, float("inf")],
+        right=False,
+        labels=list(config.TRANCHES_POPULATION),
+    )
+    # observed=False garde les tranches vides, pour que l'axe ne change
+    # pas quand un filtre retire toutes les grandes villes
+    totaux = communes.groupby(tranche, observed=False).agg(
+        communes=("pop_1911", "size"),
+        habitants=("pop_1911", "sum"),
+        morts=("morts", "sum"),
+    )
+    totaux["taux"] = (1000 * totaux["morts"] / totaux["habitants"]).fillna(0)
+    return totaux.rename_axis("tranche").reset_index()

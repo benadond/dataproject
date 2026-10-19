@@ -1,9 +1,10 @@
-"""Page d'accueil : filtres, chiffres clés, carte et histogramme."""
+"""Page d'accueil : filtres, chiffres clés, carte et graphiques."""
 
 import pandas as pd
 from dash import Dash, Input, Output, dcc, html
 from plotly.graph_objects import Figure
 
+from src.components.barres_tranches import creer_barres_tranches
 from src.components.carte import creer_carte
 from src.components.filtres import (
     ID_ANNEXEES,
@@ -18,6 +19,7 @@ from src.utils.common_functions import filtrer_communes
 ID_RESUME = "resume"
 ID_CARTE = "carte"
 ID_HISTOGRAMME = "histogramme"
+ID_BARRES_TRANCHES = "barres-tranches"
 
 
 def resumer(communes: pd.DataFrame) -> str:
@@ -42,6 +44,7 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
             html.P(id=ID_RESUME, className="resume"),
             dcc.Graph(id=ID_CARTE, style={"height": "70vh"}),
             dcc.Graph(id=ID_HISTOGRAMME),
+            dcc.Graph(id=ID_BARRES_TRANCHES),
         ],
         className="page",
     )
@@ -54,6 +57,7 @@ def enregistrer_callbacks(app: Dash, communes: pd.DataFrame) -> None:
         Output(ID_RESUME, "children"),
         Output(ID_CARTE, "figure"),
         Output(ID_HISTOGRAMME, "figure"),
+        Output(ID_BARRES_TRANCHES, "figure"),
         Input(ID_DEPARTEMENTS, "value"),
         Input(ID_TRANCHES, "value"),
         Input(ID_ANNEXEES, "value"),
@@ -62,16 +66,21 @@ def enregistrer_callbacks(app: Dash, communes: pd.DataFrame) -> None:
         departements: list[str] | None,
         tranches: list[str],
         annexees: list[str],
-    ) -> tuple[str, Figure, Figure]:
+    ) -> tuple[str, Figure, Figure, Figure]:
         # Le menu renvoie None tant qu'on n'a rien choisi
+        departements = departements or []
+        exclure_annexees = VALEUR_EXCLURE in annexees
         selection = filtrer_communes(
-            communes,
-            departements or [],
-            tranches,
-            VALEUR_EXCLURE in annexees,
+            communes, departements, tranches, exclure_annexees
+        )
+        # Les barres ignorent le filtre de taille : elles servent justement
+        # à comparer toutes les tailles entre elles
+        toutes_tailles = filtrer_communes(
+            communes, departements, [], exclure_annexees
         )
         return (
             resumer(selection),
             creer_carte(selection),
             creer_histogramme(selection),
+            creer_barres_tranches(toutes_tailles),
         )
