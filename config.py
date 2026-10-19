@@ -8,10 +8,8 @@ RAW_DIR: Path = DATA_DIR / "raw"
 DB_PATH: Path = DATA_DIR / "db.sqlite"
 DB_URL: str = f"sqlite:///{DB_PATH}"
 
-TABLE_RAW: str = "raw"
-TABLE_RAW_ANNOTATIONS: str = "raw_annotations"
-TABLE_RAW_COMMUNES: str = "raw_communes"
 TABLE_CLEANED: str = "cleaned"
+TABLE_COMMUNES: str = "communes"
 
 USER_AGENT: str = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0"
@@ -67,18 +65,35 @@ CASSINI_COLUMNS: list[str] = [
     "nom_1999",
     "departement_1999",
     "commune_mars_2021",
-    "pop_1911_info",
+    "pop_1906_val",
     "pop_1911_val",
+    "pop_1921_val",
     "position_1999",
     "position_cassini",
 ]
 
-HOST: str = "127.0.0.1"
-PORT: int = 8050
-DEBUG: bool = False
+INSEE_DIR: Path = RAW_DIR / "insee"
+INSEE_URL: str = "https://www.insee.fr/fr/statistiques/fichier/5057840/"
+INSEE_URLS: list[str] = [
+    INSEE_URL + "commune2021-csv.zip",
+    INSEE_URL + "mvtcommune2021-csv.zip",
+]
+INSEE_COMMUNES: Path = INSEE_DIR / "commune2021.csv"
+INSEE_MOUVEMENTS: Path = INSEE_DIR / "mvtcommune2021.csv"
 
 AGE_MIN: int = 15
 AGE_MAX: int = 60
-TABLE_COMMUNES: str = "communes"
+ANNEE_DEBUT: int = 1914
+ANNEE_FIN: int = 1919
 ALSACE_MOSELLE: list[str] = ["57", "67", "68"]
+ANCIENS_DEPARTEMENTS: dict[str, list[str]] = {
+    "68": ["90"],
+    "75": ["92", "93", "94"],
+    "78": ["91", "92", "93", "94", "95"],
+    "38": ["69"],
+}
 POP_MIN: int = 50
+
+HOST: str = "127.0.0.1"
+PORT: int = 8050
+DEBUG: bool = False

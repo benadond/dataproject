@@ -10,17 +10,26 @@ from src.utils.clean_data import (
     ajouter_age,
     ajouter_cles,
     ajouter_lieu_deces,
+    code_actuel,
     code_departement,
     communes_1911,
+    completer_codes,
     completer_soldats,
     convertir_positions,
+    departement_du_code,
     enregistrer_tables,
     extraire_annee,
     filtrer_soldats,
     lire_dossier_mpf,
+    nommer_communes,
     noms_uniques,
     normaliser_noms,
+    population_1911,
+    rattacher_anciens_departements,
     rattacher_cassini,
+    rattacher_sans_article,
+    sans_article,
+    table_insee,
 )
 
 
@@ -132,7 +141,9 @@ def test_normaliser_noms() -> None:
             "Paris 18e arrondissement",
             "Lyon 1er arrondissement",
             "St Augustin",
+            "Villers-St-Paul",
             "Saint-Étienne",
+            "Aÿ(51)",
         ],
         dtype=pd.StringDtype(),
     )
@@ -143,7 +154,19 @@ def test_normaliser_noms() -> None:
         "paris",
         "lyon",
         "saint augustin",
+        "villers saint paul",
         "saint etienne",
+        "ay",
+    ]
+
+
+def test_sans_article() -> None:
+    """L'article du début est retiré, pas celui du milieu."""
+    noms = pd.Series(["la ciotat", "le havre", "saint jean le blanc"])
+    assert sans_article(noms.astype("string")).tolist() == [
+        "ciotat",
+        "havre",
+        "saint jean le blanc",
     ]
 
 
@@ -158,6 +181,12 @@ def test_code_departement() -> None:
         dtype=pd.StringDtype(),
     )
     assert code_departement(departements).tolist() == ["33", "4", "2B"]
+
+
+def test_departement_du_code() -> None:
+    """Le département vient du code INSEE, outre-mer et Corse compris."""
+    codes = pd.Series(["01001", "2A004", "97209", "75056"], dtype="string")
+    assert departement_du_code(codes).tolist() == ["1", "2A", "972", "75"]
 
 
 def test_ajouter_cles() -> None:
@@ -176,6 +205,66 @@ def test_ajouter_cles() -> None:
     assert resultat.loc[0, "departement"] == "17"
 
 
+def insee_exemple() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Petit extrait des fichiers communes et mouvements de l'INSEE."""
+    communes = pd.DataFrame(
+        {
+            "TYPECOM": ["COM", "COMD", "COM"],
+            "COM": ["88413", "50173", "50129"],
+            "LIBELLE": [
+                "Saint-Dié-des-Vosges",
+                "Équeurdreville-Hainneville",
+                "Cherbourg-en-Cotentin",
+            ],
+            "COMPARENT": [None, "50129", None],
+        },
+        dtype=pd.StringDtype(),
+    )
+    mouvements = pd.DataFrame(
+        {
+            "COM_AV": ["88413", "50129"],
+            "LIBELLE_AV": ["Saint-Dié", "Cherbourg-Octeville"],
+            "COM_AP": ["88413", "50129"],
+            "LIBELLE_AP": ["Saint-Dié-des-Vosges", "Cherbourg-en-Cotentin"],
+        },
+        dtype=pd.StringDtype(),
+    )
+    return communes, mouvements
+
+
+def test_code_actuel() -> None:
+    """Une commune déléguée ou disparue prend le code de 2021."""
+    communes, mouvements = insee_exemple()
+    mouvements.loc[2] = ["69999", "Ancienne", "88413", "Saint-Dié"]
+    codes = pd.Series(["88413", "50173", "69999", "12345"], dtype="string")
+    resultat = code_actuel(codes, communes, mouvements)
+    assert resultat.tolist()[:3] == ["88413", "50129", "88413"]
+    assert pd.isna(resultat[3])
+
+
+def test_table_insee() -> None:
+    """Les noms récents et anciens mènent au code de 2021."""
+    insee = table_insee(*insee_exemple())
+    codes = insee.set_index("commune")["code_insee"].to_dict()
+    assert codes["saint die des vosges"] == "88413"
+    assert codes["cherbourg octeville"] == "50129"
+    assert codes["equeurdreville hainneville"] == "50129"
+
+
+def test_completer_codes() -> None:
+    """Un lieu de Cassini sans code reçoit celui de l'INSEE."""
+    cassini = pd.DataFrame(
+        {
+            "nom_1999": ["Saint-Dié", "Néhou"],
+            "departement_1999": ["88", "50"],
+            "commune_mars_2021": [None, "50370"],
+        },
+        dtype=pd.StringDtype(),
+    )
+    resultat = completer_codes(cassini, table_insee(*insee_exemple()))
+    assert resultat["commune_mars_2021"].tolist() == ["88413", "50370"]
+
+
 def cassini_exemple() -> pd.DataFrame:
     """Petite base Cassini : Cherbourg et Octeville forment une commune."""
     return pd.DataFrame(
@@ -186,7 +275,9 @@ def cassini_exemple() -> pd.DataFrame:
             "nom_1999": ["Cherbourg", "Octeville", "La Tâche"],
             "departement_1999": ["50", "50", "16"],
             "commune_mars_2021": ["50129", "50129", "16378"],
+            "pop_1906_val": ["43000", "4000", None],
             "pop_1911_val": ["43731", "4193", None],
+            "pop_1921_val": ["44000", "4300", None],
             "position_1999": [
                 "POINT(366587.2 6958589.0)",
                 None,
@@ -211,13 +302,94 @@ def test_rattacher_cassini() -> None:
         },
         dtype=pd.StringDtype(),
     )
-    resultat = rattacher_cassini(soldats, cassini_exemple())
+    insee = table_insee(*insee_exemple())
+    resultat = rattacher_cassini(soldats, cassini_exemple(), insee)
     assert len(resultat) == 4
     assert resultat.loc[0, "code_insee"] == "50129"
     assert resultat.loc[1, "code_insee"] == "16378"
     assert pd.isna(resultat.loc[2, "code_insee"])
     assert resultat.loc[3, "code_insee"] == "50129"
     assert resultat["departement"].tolist() == ["50", "16", "50", "50"]
+
+
+def test_priorite_aux_communes_peuplees() -> None:
+    """Un nom en double est rattaché au lieu qui avait des habitants."""
+    cassini = pd.DataFrame(
+        {
+            "nom_cassini": ["la Bruyere", "Bruguiere", "le Breuil"],
+            "nom_an3": ["Labruguiere", "Labruguiere", "Le Breuil"],
+            "nom_1801": ["Labruguière", "Labruguière", "Le Breuil"],
+            "nom_1999": ["Labruguière", "Labruguière", "Le Breuil"],
+            "departement_1999": ["81", "81", "3"],
+            "commune_mars_2021": ["81059", "81120", "03002"],
+            "pop_1911_val": [None, "5000", None],
+        },
+        dtype=pd.StringDtype(),
+    )
+    peuplee = pd.DataFrame(
+        {
+            "nom_cassini": ["Breuil"],
+            "nom_an3": ["Breuil"],
+            "nom_1801": ["Le Breuil"],
+            "nom_1999": ["Le Breuil-sur-Couze"],
+            "departement_1999": ["3"],
+            "commune_mars_2021": ["03043"],
+            "pop_1911_val": ["800"],
+        },
+        dtype=pd.StringDtype(),
+    )
+    soldats = pd.DataFrame(
+        {"commune": ["labruguiere", "le breuil"], "departement": ["81", "3"]},
+        dtype=pd.StringDtype(),
+    )
+    insee = table_insee(*insee_exemple())
+    resultat = rattacher_cassini(
+        soldats, pd.concat([cassini, peuplee]), insee
+    )
+    assert resultat["code_insee"].tolist() == ["81120", "03043"]
+
+
+def correspondance_exemple() -> pd.DataFrame:
+    """Petite table nom, département, code INSEE."""
+    return pd.DataFrame(
+        {
+            "commune": ["belfort", "la ciotat", "longeville", "la longeville"],
+            "departement": ["90", "13", "25", "25"],
+            "code_insee": ["90010", "13028", "25343", "25344"],
+        },
+        dtype=pd.StringDtype(),
+    )
+
+
+def test_rattacher_anciens_departements() -> None:
+    """Un soldat noté dans le Haut-Rhin est cherché dans le Territoire."""
+    soldats = pd.DataFrame(
+        {
+            "commune": ["belfort"],
+            "departement": ["68"],
+            "code_insee": [None],
+        },
+        dtype=pd.StringDtype(),
+    )
+    resultat = rattacher_anciens_departements(
+        soldats, correspondance_exemple()
+    )
+    assert resultat.loc[0, "code_insee"] == "90010"
+
+
+def test_rattacher_sans_article() -> None:
+    """Sans article, seuls les noms sans ambiguïté sont rattachés."""
+    soldats = pd.DataFrame(
+        {
+            "commune": ["ciotat", "longeville"],
+            "departement": ["13", "25"],
+            "code_insee": [None, None],
+        },
+        dtype=pd.StringDtype(),
+    )
+    resultat = rattacher_sans_article(soldats, correspondance_exemple())
+    assert resultat.loc[0, "code_insee"] == "13028"
+    assert pd.isna(resultat.loc[1, "code_insee"])
 
 
 def test_noms_uniques() -> None:
@@ -240,12 +412,37 @@ def test_convertir_positions() -> None:
     assert resultat["lon"].round(1).tolist() == [2.4]
 
 
+def test_population_1911() -> None:
+    """Une population de 1911 incohérente est remplacée par la moyenne."""
+    cassini = pd.DataFrame(
+        {
+            "pop_1906_val": ["4994", "1190", "300", None],
+            "pop_1911_val": ["1175", "4764", "320", "250"],
+            "pop_1921_val": ["4680", "1112", "280", None],
+        },
+        dtype=pd.StringDtype(),
+    )
+    assert population_1911(cassini).tolist() == [4837, 1151, 320, 250]
+
+
 def test_communes_1911() -> None:
     """Les populations s'additionnent et les lieux sans population partent."""
     communes = communes_1911(cassini_exemple())
     assert communes["code_insee"].tolist() == ["50129"]
     assert communes.loc[0, "nom"] == "Cherbourg"
     assert communes.loc[0, "pop_1911"] == 43731 + 4193
+    assert communes.loc[0, "departement"] == "50"
+
+
+def test_nommer_communes() -> None:
+    """Le nom affiché est celui de la commune en 2021."""
+    communes = pd.DataFrame(
+        {"code_insee": ["50129", "16378"], "nom": ["Cherbourg", "La Tâche"]},
+        dtype=pd.StringDtype(),
+    )
+    insee_communes, _ = insee_exemple()
+    resultat = nommer_communes(communes, insee_communes)
+    assert resultat["nom"].tolist() == ["Cherbourg-en-Cotentin", "La Tâche"]
 
 
 def test_extraire_annee() -> None:
@@ -267,11 +464,15 @@ def test_ajouter_age() -> None:
                 "1890-05-13",
                 "1884-12-26",
                 "1700-01-01",
+                "1895-02-01",
+                "4015-01-01",
             ],
             "deces_jour_mois_annee": [
                 "1916-10-09",
                 "0000-00-00",
                 "1915-03-02",
+                "1955-06-30",
+                "1916-01-01",
             ],
         },
         dtype=pd.StringDtype(),
@@ -281,14 +482,22 @@ def test_ajouter_age() -> None:
     assert pd.isna(resultat.loc[1, "age"])
     assert pd.isna(resultat.loc[2, "age"])
     assert resultat.loc[2, "annee_deces"] == 1915
+    assert pd.isna(resultat.loc[3, "annee_deces"])
+    assert pd.isna(resultat.loc[2, "annee_naissance"])
+    assert pd.isna(resultat.loc[4, "annee_naissance"])
 
 
 def test_ajouter_lieu_deces() -> None:
     """Le département de décès est codé et un mort en France le reste."""
     soldats = pd.DataFrame(
         {
-            "id_deces_departement_intitule": ["55 - Meuse", None, None],
-            "id_deces_pays_intitule": [None, "Belgique", None],
+            "id_deces_departement_intitule": [
+                "55 - Meuse",
+                None,
+                None,
+                "Maroc",
+            ],
+            "id_deces_pays_intitule": [None, "Belgique", None, "Maroc"],
         },
         dtype=pd.StringDtype(),
     )
@@ -297,6 +506,8 @@ def test_ajouter_lieu_deces() -> None:
     assert resultat["pays_deces"].tolist()[:2] == ["France", "Belgique"]
     assert pd.isna(resultat.loc[1, "departement_deces"])
     assert pd.isna(resultat.loc[2, "pays_deces"])
+    assert pd.isna(resultat.loc[3, "departement_deces"])
+    assert resultat.loc[3, "pays_deces"] == "Maroc"
 
 
 def test_agreger_communes() -> None:

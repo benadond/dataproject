@@ -55,7 +55,7 @@ def get_data() -> None:
     telecharger_archives(config.MPF_URLS, config.MPF_DIR)
     telecharger_archives(config.ANNOTATIONS_URLS, config.ANNOTATIONS_DIR)
     telecharger_fichier(config.CASSINI_URL, config.CASSINI_FILE)
-
+    telecharger_archives(config.INSEE_URLS, config.INSEE_DIR)
 
 if __name__ == "__main__":
     get_data()
