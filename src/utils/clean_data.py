@@ -63,14 +63,19 @@ def completer_soldats(
 def normaliser_noms(noms: pd.Series) -> pd.Series:
     """Met les noms de communes sous une forme simple pour les comparer."""
     noms = noms.str.replace(r"^(.*) \((Le|La|Les|L')\)$", r"\2 \1", regex=True)
-    noms = noms.str.replace(r" \(.*\)", "", regex=True)
+    noms = noms.str.replace(r"\s*\(.*\)", "", regex=True)
     noms = noms.str.replace(r" \d+(er|e) arrondissement$", "", regex=True)
     noms = noms.str.lower().str.normalize("NFKD")
     noms = noms.str.encode("ascii", errors="ignore").str.decode("ascii")
     noms = noms.str.replace("-", " ").str.replace("'", " ")
-    noms = noms.str.replace(r"^st ", "saint ", regex=True)
-    noms = noms.str.replace(r"^ste ", "sainte ", regex=True)
+    noms = noms.str.replace(r"\bst\b", "saint", regex=True)
+    noms = noms.str.replace(r"\bste\b", "sainte", regex=True)
     return noms.str.split().str.join(" ")
+
+
+def sans_article(noms: pd.Series) -> pd.Series:
+    """Retire l'article au début d'un nom déjà normalisé."""
+    return noms.str.replace(r"^(le|la|les|l) ", "", regex=True)
 
 
 def code_departement(departements: pd.Series) -> pd.Series:
@@ -78,6 +83,13 @@ def code_departement(departements: pd.Series) -> pd.Series:
     parties = departements.str.split(" - ")
     code = parties.str[0].where(parties.str[0] != "20", parties.str[1])
     return code.str.lstrip("0")
+
+
+def departement_du_code(codes: pd.Series) -> pd.Series:
+    """Déduit le département d'un code INSEE, sans zéro devant."""
+    outre_mer = codes.str.startswith("97")
+    departement = codes.str[:2].where(~outre_mer, codes.str[:3])
+    return departement.str.lstrip("0")
 
 
 def ajouter_cles(soldats: pd.DataFrame) -> pd.DataFrame:
@@ -92,18 +104,84 @@ def ajouter_cles(soldats: pd.DataFrame) -> pd.DataFrame:
 
 def table_correspondance(cassini: pd.DataFrame) -> pd.DataFrame:
     """Associe chaque nom connu d'un lieu à son code INSEE actuel."""
+    lieux = cassini.copy()
+    lieux["pop"] = pd.to_numeric(lieux["pop_1911_val"]).fillna(0)
+    lieux = lieux.sort_values("pop", ascending=False)
     tables = [
         pd.DataFrame(
             {
-                "commune": normaliser_noms(cassini[colonne]),
-                "departement": cassini["departement_1999"],
-                "code_insee": cassini["commune_mars_2021"],
+                "commune": normaliser_noms(groupe[colonne]),
+                "departement": groupe["departement_1999"],
+                "code_insee": groupe["commune_mars_2021"],
             }
         )
+        for groupe in [lieux[lieux["pop"] > 0], lieux[lieux["pop"] == 0]]
         for colonne in ["nom_1999", "nom_1801", "nom_an3", "nom_cassini"]
     ]
     correspondance = pd.concat(tables, ignore_index=True).dropna()
     return correspondance.drop_duplicates(["commune", "departement"])
+
+
+def code_actuel(
+    codes: pd.Series, communes: pd.DataFrame, mouvements: pd.DataFrame
+) -> pd.Series:
+    """Remplace un ancien code INSEE par celui de la commune de 2021."""
+    actuels = communes.loc[communes["TYPECOM"] == "COM", "COM"]
+    avec_parent = communes.dropna(subset=["COMPARENT"])
+    parents = avec_parent.set_index("COM")["COMPARENT"]
+    changements = mouvements[mouvements["COM_AV"] != mouvements["COM_AP"]]
+    changements = changements.drop_duplicates("COM_AV")
+    fusions = changements.set_index("COM_AV")["COM_AP"]
+    for _ in range(3):
+        suivant = codes.map(parents).fillna(codes.map(fusions))
+        codes = codes.where(codes.isin(actuels), suivant)
+    return codes.where(codes.isin(actuels))
+
+
+def table_insee(
+    communes: pd.DataFrame, mouvements: pd.DataFrame
+) -> pd.DataFrame:
+    """Associe les noms récents ou anciens des communes à leur code 2021."""
+    noms = pd.concat(
+        [
+            communes[["LIBELLE", "COM"]],
+            mouvements[["LIBELLE_AV", "COM_AV"]].set_axis(
+                ["LIBELLE", "COM"], axis=1
+            ),
+            mouvements[["LIBELLE_AP", "COM_AP"]].set_axis(
+                ["LIBELLE", "COM"], axis=1
+            ),
+        ],
+        ignore_index=True,
+    )
+    insee = pd.DataFrame(
+        {
+            "commune": normaliser_noms(noms["LIBELLE"]),
+            "departement": departement_du_code(noms["COM"]),
+            "code_insee": code_actuel(noms["COM"], communes, mouvements),
+        }
+    )
+    insee = insee.dropna()
+    insee = insee[~insee["code_insee"].str.startswith("97")]
+    return insee.drop_duplicates(["commune", "departement"])
+
+
+def completer_codes(
+    cassini: pd.DataFrame, insee: pd.DataFrame
+) -> pd.DataFrame:
+    """Ajoute le code INSEE aux lieux de Cassini qui n'en ont pas."""
+    cles = pd.DataFrame(
+        {
+            "commune": normaliser_noms(cassini["nom_1999"]),
+            "departement": cassini["departement_1999"],
+        }
+    )
+    codes = cles.merge(insee, on=["commune", "departement"], how="left")
+    lieux = cassini.copy()
+    lieux["commune_mars_2021"] = lieux["commune_mars_2021"].fillna(
+        pd.Series(codes["code_insee"].to_numpy(), index=lieux.index)
+    )
+    return lieux
 
 
 def noms_uniques(correspondance: pd.DataFrame) -> pd.Series:
@@ -113,21 +191,64 @@ def noms_uniques(correspondance: pd.DataFrame) -> pd.Series:
     return codes.set_index("commune")["code_insee"]
 
 
+def rattacher_anciens_departements(
+    soldats: pd.DataFrame, correspondance: pd.DataFrame
+) -> pd.DataFrame:
+    """Cherche les soldats non trouvés dans les départements récents."""
+    soldats = soldats.copy()
+    for ancien, nouveaux in config.ANCIENS_DEPARTEMENTS.items():
+        for nouveau in nouveaux:
+            manquants = soldats["code_insee"].isna() & (
+                soldats["departement"] == ancien
+            )
+            lignes = correspondance[correspondance["departement"] == nouveau]
+            codes = lignes.set_index("commune")["code_insee"]
+            communes = soldats["commune"].map(codes)
+            soldats["code_insee"] = soldats["code_insee"].where(
+                ~manquants, communes
+            )
+    return soldats
+
+
+def rattacher_sans_article(
+    soldats: pd.DataFrame, correspondance: pd.DataFrame
+) -> pd.DataFrame:
+    """Réessaie sans article les soldats non trouvés, sans ambiguïté."""
+    secondaire = correspondance.copy()
+    secondaire["commune"] = sans_article(secondaire["commune"])
+    secondaire = secondaire.drop_duplicates(
+        ["commune", "departement", "code_insee"]
+    )
+    secondaire = secondaire.drop_duplicates(
+        ["commune", "departement"], keep=False
+    )
+    soldats = soldats.copy()
+    manquants = soldats["code_insee"].isna()
+    restants = soldats.loc[manquants, ["commune", "departement"]].copy()
+    restants["commune"] = sans_article(restants["commune"])
+    trouves = restants.merge(
+        secondaire, on=["commune", "departement"], how="left"
+    )
+    soldats.loc[manquants, "code_insee"] = trouves["code_insee"].to_numpy()
+    return soldats
+
+
 def rattacher_cassini(
-    soldats: pd.DataFrame, cassini: pd.DataFrame
+    soldats: pd.DataFrame, cassini: pd.DataFrame, insee: pd.DataFrame
 ) -> pd.DataFrame:
     """Ajoute à chaque soldat le code INSEE actuel de sa commune."""
-    correspondance = table_correspondance(cassini)
+    correspondance = pd.concat([table_correspondance(cassini), insee])
+    correspondance = correspondance.drop_duplicates(["commune", "departement"])
     soldats = soldats.merge(
         correspondance, on=["commune", "departement"], how="left"
     )
+    soldats = rattacher_anciens_departements(soldats, correspondance)
+    soldats = rattacher_sans_article(soldats, correspondance)
     secours = soldats["commune"].map(noms_uniques(correspondance))
     soldats["code_insee"] = soldats["code_insee"].fillna(secours)
-    codes = correspondance.drop_duplicates("code_insee")
-    departements = codes.set_index("code_insee")["departement"]
-    soldats["departement"] = (
-        soldats["code_insee"].map(departements).fillna(soldats["departement"])
-    )
+    soldats["departement"] = departement_du_code(
+        soldats["code_insee"]
+    ).fillna(soldats["departement"])
     return soldats
 
 
@@ -144,10 +265,21 @@ def convertir_positions(positions: pd.Series) -> pd.DataFrame:
     return pd.DataFrame({"lat": lat, "lon": lon}, index=positions.index)
 
 
+def population_1911(cassini: pd.DataFrame) -> pd.Series:
+    """Donne la population de 1911, corrigée si elle est incohérente."""
+    pop_1906 = pd.to_numeric(cassini["pop_1906_val"])
+    pop_1911 = pd.to_numeric(cassini["pop_1911_val"])
+    pop_1921 = pd.to_numeric(cassini["pop_1921_val"])
+    trop_haute = (pop_1911 > 2 * pop_1906) & (pop_1911 > 2 * pop_1921)
+    trop_basse = (pop_1911 < pop_1906 / 2) & (pop_1911 < pop_1921 / 2)
+    erreur = (trop_haute | trop_basse).fillna(False)
+    return pop_1911.where(~erreur, (pop_1906 + pop_1921) // 2)
+
+
 def communes_1911(cassini: pd.DataFrame) -> pd.DataFrame:
     """Donne la population de 1911 et la position de chaque commune."""
     lieux = cassini.copy()
-    lieux["pop_1911"] = pd.to_numeric(lieux["pop_1911_val"]).fillna(0)
+    lieux["pop_1911"] = population_1911(lieux).fillna(0)
     lieux["position"] = lieux["position_1999"].fillna(
         lieux["position_cassini"]
     )
@@ -155,14 +287,26 @@ def communes_1911(cassini: pd.DataFrame) -> pd.DataFrame:
     lieux = lieux.sort_values("pop_1911", ascending=False)
     communes = lieux.groupby("commune_mars_2021").agg(
         nom=("nom_1999", "first"),
-        departement=("departement_1999", "first"),
         pop_1911=("pop_1911", "sum"),
         position=("position", "first"),
     )
     communes = communes[communes["pop_1911"] > 0].dropna()
     communes = communes.join(convertir_positions(communes["position"]))
     communes = communes.drop(columns="position").reset_index()
-    return communes.rename(columns={"commune_mars_2021": "code_insee"})
+    communes = communes.rename(columns={"commune_mars_2021": "code_insee"})
+    communes["departement"] = departement_du_code(communes["code_insee"])
+    return communes
+
+
+def nommer_communes(
+    communes: pd.DataFrame, communes_insee: pd.DataFrame
+) -> pd.DataFrame:
+    """Donne à chaque commune son nom officiel de 2021."""
+    actuelles = communes_insee[communes_insee["TYPECOM"] == "COM"]
+    noms = actuelles.set_index("COM")["LIBELLE"]
+    communes = communes.copy()
+    communes["nom"] = communes["code_insee"].map(noms).fillna(communes["nom"])
+    return communes
 
 
 def extraire_annee(dates: pd.Series) -> pd.Series:
@@ -174,9 +318,9 @@ def extraire_annee(dates: pd.Series) -> pd.Series:
 def ajouter_lieu_deces(soldats: pd.DataFrame) -> pd.DataFrame:
     """Ajoute le département et le pays de décès."""
     soldats = soldats.copy()
-    soldats["departement_deces"] = code_departement(
-        soldats["id_deces_departement_intitule"]
-    )
+    departement = code_departement(soldats["id_deces_departement_intitule"])
+    valide = departement.str.fullmatch(r"\d{1,3}|2[AB]").fillna(False)
+    soldats["departement_deces"] = departement.where(valide)
     pays = soldats["id_deces_pays_intitule"]
     soldats["pays_deces"] = pays.where(
         soldats["departement_deces"].isna(), "France"
@@ -187,10 +331,17 @@ def ajouter_lieu_deces(soldats: pd.DataFrame) -> pd.DataFrame:
 def ajouter_age(soldats: pd.DataFrame) -> pd.DataFrame:
     """Ajoute les années de naissance et de décès, et l'âge au décès."""
     soldats = soldats.copy()
-    soldats["annee_naissance"] = extraire_annee(
-        soldats["naissance_jour_mois_annee"]
+    annee_naissance = extraire_annee(soldats["naissance_jour_mois_annee"])
+    soldats["annee_naissance"] = annee_naissance.where(
+        annee_naissance.between(
+            config.ANNEE_DEBUT - config.AGE_MAX,
+            config.ANNEE_FIN - config.AGE_MIN,
+        )
     )
-    soldats["annee_deces"] = extraire_annee(soldats["deces_jour_mois_annee"])
+    annee_deces = extraire_annee(soldats["deces_jour_mois_annee"])
+    soldats["annee_deces"] = annee_deces.where(
+        annee_deces.between(config.ANNEE_DEBUT, config.ANNEE_FIN)
+    )
     age = soldats["annee_deces"] - soldats["annee_naissance"]
     soldats["age"] = age.where(age.between(config.AGE_MIN, config.AGE_MAX))
     return soldats
@@ -228,13 +379,23 @@ def clean_data() -> None:
     annotations = lire_dossier_mpf(
         config.ANNOTATIONS_DIR, config.ANNOTATIONS_COLUMNS
     )
-    cassini = pd.read_csv(
-        config.CASSINI_FILE,
-        usecols=config.CASSINI_COLUMNS,
-        dtype=pd.StringDtype(),
+    communes_insee = pd.read_csv(
+        config.INSEE_COMMUNES, dtype=pd.StringDtype()
+    )
+    insee = table_insee(
+        communes_insee,
+        pd.read_csv(config.INSEE_MOUVEMENTS, dtype=pd.StringDtype()),
+    )
+    cassini = completer_codes(
+        pd.read_csv(
+            config.CASSINI_FILE,
+            usecols=config.CASSINI_COLUMNS,
+            dtype=pd.StringDtype(),
+        ),
+        insee,
     )
     soldats = ajouter_cles(completer_soldats(soldats, annotations))
-    soldats = ajouter_age(rattacher_cassini(soldats, cassini))
+    soldats = ajouter_age(rattacher_cassini(soldats, cassini, insee))
     soldats = ajouter_lieu_deces(soldats)
     soldats = soldats.rename(columns={"id_grade_intitule": "grade"})
     colonnes = [
@@ -252,7 +413,8 @@ def clean_data() -> None:
         {
             config.TABLE_CLEANED: soldats[colonnes],
             config.TABLE_COMMUNES: agreger_communes(
-                soldats, communes_1911(cassini)
+                soldats,
+                nommer_communes(communes_1911(cassini), communes_insee),
             ),
         },
         config.DB_URL,
