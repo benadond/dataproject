@@ -5,11 +5,13 @@ from pathlib import Path
 import pandas as pd
 
 from src.utils.clean_data import (
+    ajouter_age,
     ajouter_cles,
     code_departement,
     communes_1911,
     completer_communes,
     convertir_positions,
+    extraire_annee,
     filtrer_soldats,
     lire_dossier_mpf,
     normaliser_noms,
@@ -204,3 +206,38 @@ def test_communes_1911() -> None:
     assert communes["code_insee"].tolist() == ["50129"]
     assert communes.loc[0, "nom"] == "Cherbourg"
     assert communes.loc[0, "pop_1911"] == 43731 + 4193
+
+
+def test_extraire_annee() -> None:
+    """L'année est extraite, même d'une date incomplète."""
+    dates = pd.Series(
+        ["1888-05-31", "1881-00-00", "0000-00-00"], dtype=pd.StringDtype()
+    )
+    annees = extraire_annee(dates)
+    assert annees[0] == 1888
+    assert annees[1] == 1881
+    assert pd.isna(annees[2])
+
+
+def test_ajouter_age() -> None:
+    """L'âge est calculé et vidé s'il est incohérent ou inconnu."""
+    soldats = pd.DataFrame(
+        {
+            "naissance_jour_mois_annee": [
+                "1890-05-13",
+                "1884-12-26",
+                "1700-01-01",
+            ],
+            "deces_jour_mois_annee": [
+                "1916-10-09",
+                "0000-00-00",
+                "1915-03-02",
+            ],
+        },
+        dtype=pd.StringDtype(),
+    )
+    resultat = ajouter_age(soldats)
+    assert resultat.loc[0, "age"] == 26
+    assert pd.isna(resultat.loc[1, "age"])
+    assert pd.isna(resultat.loc[2, "age"])
+    assert resultat.loc[2, "annee_deces"] == 1915

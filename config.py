@@ -70,3 +70,6 @@ CASSINI_COLUMNS: list[str] = [
 HOST: str = "127.0.0.1"
 PORT: int = 8050
 DEBUG: bool = False
+
+AGE_MIN: int = 15
+AGE_MAX: int = 60

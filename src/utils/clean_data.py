@@ -146,3 +146,21 @@ def communes_1911(cassini: pd.DataFrame) -> pd.DataFrame:
     communes = communes.join(convertir_positions(communes["position"]))
     communes = communes.drop(columns="position").reset_index()
     return communes.rename(columns={"commune_mars_2021": "code_insee"})
+
+
+def extraire_annee(dates: pd.Series) -> pd.Series:
+    """Extrait l'année d'une date AAAA-MM-JJ, vide si elle est inconnue."""
+    annees = pd.to_numeric(dates.str[:4])
+    return annees.where(annees > 0)
+
+
+def ajouter_age(soldats: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute les années de naissance et de décès, et l'âge au décès."""
+    soldats = soldats.copy()
+    soldats["annee_naissance"] = extraire_annee(
+        soldats["naissance_jour_mois_annee"]
+    )
+    soldats["annee_deces"] = extraire_annee(soldats["deces_jour_mois_annee"])
+    age = soldats["annee_deces"] - soldats["annee_naissance"]
+    soldats["age"] = age.where(age.between(config.AGE_MIN, config.AGE_MAX))
+    return soldats
