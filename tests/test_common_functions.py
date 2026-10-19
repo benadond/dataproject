@@ -1,8 +1,9 @@
-"""Tests du filtrage des communes de src/utils/common_functions.py."""
+"""Tests du filtrage et des calculs de src/utils/common_functions.py."""
 
 import pandas as pd
+import pytest
 
-from src.utils.common_functions import filtrer_communes
+from src.utils.common_functions import filtrer_communes, taux_par_tranche
 
 
 def test_filtrer_sans_filtre(communes: pd.DataFrame) -> None:
@@ -43,3 +44,20 @@ def test_filtrer_annexees(communes: pd.DataFrame) -> None:
     resultat = filtrer_communes(communes, [], [], True)
     assert "Strasbourg" not in resultat["nom"].tolist()
     assert len(resultat) == 3
+
+
+def test_taux_par_tranche(communes: pd.DataFrame) -> None:
+    """Chaque tranche additionne ses morts et ses habitants."""
+    resultat = taux_par_tranche(communes).set_index("tranche")
+    assert resultat["taux"]["Moins de 500 hab."] == 50.0
+    # Paris, Cherbourg et Strasbourg : 74 350 morts pour 3 114 925 habitants
+    assert resultat["communes"]["Plus de 10 000 hab."] == 3
+    taux_villes = resultat["taux"]["Plus de 10 000 hab."]
+    assert taux_villes == pytest.approx(23.87, abs=0.01)
+
+
+def test_taux_par_tranche_vide(communes: pd.DataFrame) -> None:
+    """Les quatre tranches restent, avec un taux nul, même sans commune."""
+    resultat = taux_par_tranche(communes.iloc[0:0])
+    assert len(resultat) == 4
+    assert (resultat["taux"] == 0).all()

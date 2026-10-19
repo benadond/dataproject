@@ -3,6 +3,7 @@
 import pandas as pd
 from dash import dcc
 
+from src.components.barres_tranches import creer_barres_tranches
 from src.components.carte import creer_carte
 from src.components.filtres import creer_filtres, libelle_departement
 from src.components.histogramme import creer_histogramme
@@ -27,6 +28,20 @@ def test_graphiques_vides(communes: pd.DataFrame) -> None:
     """Un filtre qui ne garde aucune commune ne fait pas planter."""
     creer_carte(communes.iloc[0:0])
     creer_histogramme(communes.iloc[0:0])
+    creer_barres_tranches(communes.iloc[0:0])
+
+
+def test_barres_tranches(communes: pd.DataFrame) -> None:
+    """Une barre par taille de commune, de la plus petite à la plus grande."""
+    figure = creer_barres_tranches(communes)
+    assert list(figure.data[0].x) == [
+        "Moins de 500 hab.",
+        "500 à 2 000 hab.",
+        "2 000 à 10 000 hab.",
+        "Plus de 10 000 hab.",
+    ]
+    assert figure.layout.title.text
+    assert figure.layout.yaxis.title.text == "Morts pour 1 000 habitants"
 
 
 def test_libelle_departement() -> None:
