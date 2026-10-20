@@ -90,7 +90,8 @@ def test_filtrer_morts(
     assert len(filtrer_morts(soldats, communes)) == 5
     assert len(filtrer_morts(soldats, communes.iloc[[1]])) == 2
     sans_annexees = filtrer_communes(communes, [], TOUTES, True)
-    assert "67482" not in filtrer_morts(soldats, sans_annexees)["code_insee"].tolist()
+    codes = filtrer_morts(soldats, sans_annexees)["code_insee"].tolist()
+    assert "67482" not in codes
 
 
 def test_barres_suivent_les_filtres(

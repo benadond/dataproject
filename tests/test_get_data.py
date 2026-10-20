@@ -1,28 +1,55 @@
-"""Tests de get_data."""
+"""Tests de src/utils/get_data.py."""
 
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import requests
 
 from src.utils.get_data import extraire_csv, telecharger_fichier
 
 
+def requete_impossible(*_args: object, **_kwargs: object) -> None:
+    """Simule une requête qui échoue faute de réseau."""
+    raise requests.ConnectionError("réseau absent")
+
+
+def reponse_introuvable(*_args: object, **_kwargs: object) -> SimpleNamespace:
+    """Simule une réponse 404."""
+    return SimpleNamespace(status_code=404, content=b"")
+
+
 def test_fichier_existant_non_retelecharge(tmp_path: Path) -> None:
-    """Fichier existant."""
-    fichier = tmp_path / "data.csv"
+    """Un fichier déjà présent n'est pas retéléchargé."""
+    fichier = tmp_path / "donnees.csv"
     fichier.write_text("a;b\n1;2\n", encoding="utf8")
     assert telecharger_fichier("http://adresse.invalide", fichier)
     assert fichier.read_text(encoding="utf8") == "a;b\n1;2\n"
 
 
-def test_url_injoignable(tmp_path: Path) -> None:
-    """URL injoignable."""
+def test_url_injoignable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une URL injoignable ne crée aucun fichier."""
+    monkeypatch.setattr(requests, "get", requete_impossible)
+    destination = tmp_path / "absent.csv"
+    assert not telecharger_fichier("http://adresse.invalide", destination)
+    assert not destination.exists()
+
+
+def test_fichier_introuvable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une réponse 404 ne crée aucun fichier."""
+    monkeypatch.setattr(requests, "get", reponse_introuvable)
     destination = tmp_path / "absent.csv"
     assert not telecharger_fichier("http://adresse.invalide", destination)
     assert not destination.exists()
 
 
 def test_extraction_sans_sous_dossier(tmp_path: Path) -> None:
-    """Extraction sans sous-dossier."""
+    """Les CSV d'un sous-dossier du zip sont extraits à plat."""
     chemin_zip = tmp_path / "archive.zip"
     with zipfile.ZipFile(chemin_zip, "w") as archive:
         archive.writestr("sous_dossier/fichier_a.csv", "x;y\n1;2\n")

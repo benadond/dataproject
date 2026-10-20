@@ -1,21 +1,28 @@
 """Tests des composants de src/components/."""
 
 import pandas as pd
+import pytest
 from dash import dcc
 
 from src.components.barres_tranches import creer_barres_tranches
-from src.components.carte import creer_carte
+from src.components.carte import (
+    CENTRE_FRANCE,
+    ZOOM_DEPARTEMENT,
+    ZOOM_FRANCE,
+    creer_carte,
+)
 from src.components.filtres import creer_filtres, libelle_departement
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
 
 
 def test_carte(communes: pd.DataFrame) -> None:
-    """La carte a un point par commune et un titre."""
+    """La carte a un point par commune et un titre, et vise la France."""
     figure = creer_carte(communes)
     assert len(figure.data[0].lat) == 4
     assert figure.layout.title.text
-    assert figure.layout.map.center.lon == 2.4
+    assert figure.layout.map.center.lon == CENTRE_FRANCE["lon"]
+    assert figure.layout.map.zoom == ZOOM_FRANCE
 
 
 def test_carte_survol(communes: pd.DataFrame) -> None:
@@ -28,9 +35,11 @@ def test_carte_survol(communes: pd.DataFrame) -> None:
 
 def test_carte_recentree(communes: pd.DataFrame) -> None:
     """Recentrée, la carte vise le milieu des communes affichées."""
-    figure = creer_carte(communes.iloc[[1]], recentrer=True)
-    assert figure.layout.map.center.lat == 49.64
-    assert figure.layout.map.zoom > 4.8
+    figure = creer_carte(communes.iloc[[1, 3]], recentrer=True)
+    # Milieu de Cherbourg (49.64, -1.62) et de L'Abergement (46.15, 4.93)
+    assert figure.layout.map.center.lat == pytest.approx(47.895)
+    assert figure.layout.map.center.lon == pytest.approx(1.655)
+    assert figure.layout.map.zoom == ZOOM_DEPARTEMENT
 
 
 def test_histogramme(communes: pd.DataFrame) -> None:
@@ -39,6 +48,8 @@ def test_histogramme(communes: pd.DataFrame) -> None:
     assert figure.layout.title.text
     assert figure.layout.xaxis.title.text == "Morts pour 1 000 habitants"
     assert figure.layout.yaxis.title.text == "Nombre de communes"
+    # Sans taux national, aucune ligne n'est tracée
+    assert not figure.layout.shapes
 
 
 def test_histogramme_taux_national(communes: pd.DataFrame) -> None:
@@ -54,12 +65,18 @@ def test_morts_par_annee(soldats: pd.DataFrame) -> None:
     assert figure.layout.title.text
 
 
-def test_graphiques_vides(communes: pd.DataFrame) -> None:
+def test_graphiques_vides(
+    communes: pd.DataFrame, soldats: pd.DataFrame
+) -> None:
     """Un filtre qui ne garde aucune commune ne fait pas planter."""
-    creer_carte(communes.iloc[0:0])
-    creer_histogramme(communes.iloc[0:0])
-    creer_barres_tranches(communes.iloc[0:0])
-    creer_carte(communes.iloc[0:0], recentrer=True)
+    aucune = communes.iloc[0:0]
+    assert len(creer_carte(aucune).data[0].lat) == 0
+    # Sans commune, la carte recentrée reste sur toute la France
+    assert creer_carte(aucune, recentrer=True).layout.map.zoom == ZOOM_FRANCE
+    assert len(creer_histogramme(aucune).data[0].x) == 0
+    assert list(creer_barres_tranches(aucune).data[0].y) == [0, 0, 0, 0]
+    annees = creer_morts_par_annee(soldats.iloc[0:0])
+    assert list(annees.data[0].y) == [0, 0, 0, 0, 0, 0]
 
 
 def test_barres_tranches(communes: pd.DataFrame) -> None:
