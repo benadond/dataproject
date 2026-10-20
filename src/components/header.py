@@ -9,7 +9,7 @@ def creer_header() -> html.Div:
         [
             html.H1("Le tribut de la Grande Guerre, commune par commune"),
             html.P(
-                "Part des « Morts pour la France » de 1914-1918 dans la "
+                "Part des « Morts pour la France » de 1914-1919 dans la "
                 "population de 1911 de chaque commune : quels territoires "
                 "ont payé le plus lourd tribut ?"
             ),

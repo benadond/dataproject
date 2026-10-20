@@ -4,6 +4,7 @@ import pandas as pd
 from dash import Dash, Input, Output, dcc, html
 from plotly.graph_objects import Figure
 
+import config
 from src.components.barres_tranches import creer_barres_tranches
 from src.components.carte import creer_carte
 from src.components.filtres import (
@@ -14,25 +15,28 @@ from src.components.filtres import (
     creer_filtres,
 )
 from src.components.histogramme import creer_histogramme
-from src.utils.common_functions import filtrer_communes
+from src.components.morts_par_annee import creer_morts_par_annee
+from src.utils.common_functions import (
+    filtrer_communes,
+    filtrer_morts,
+    taux_global,
+)
 
 ID_RESUME = "resume"
 ID_CARTE = "carte"
 ID_HISTOGRAMME = "histogramme"
 ID_BARRES_TRANCHES = "barres-tranches"
+ID_MORTS_PAR_ANNEE = "morts-par-annee"
 
 
 def resumer(communes: pd.DataFrame) -> str:
     """Donne le nombre de communes, de morts et le taux global."""
-    population = communes["pop_1911"].sum()
     morts = communes["morts"].sum()
-    # Taux global pondéré par la population, et non moyenne des taux :
-    # sinon un hameau de 50 habitants pèserait autant que Paris.
-    taux = 1000 * morts / population if population else 0
-    return (
+    texte = (
         f"{len(communes):,} communes · {morts:,} morts pour la France · "
-        f"{taux:.1f} morts pour 1 000 habitants".replace(",", " ")
+        f"{taux_global(communes):.1f} morts pour 1 000 habitants"
     )
+    return texte.replace(",", " ")
 
 
 def creer_page(communes: pd.DataFrame) -> html.Div:
@@ -42,22 +46,27 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
         [
             creer_filtres(departements),
             html.P(id=ID_RESUME, className="resume"),
-            dcc.Graph(id=ID_CARTE, style={"height": "70vh"}),
+            dcc.Graph(id=ID_CARTE),
             dcc.Graph(id=ID_HISTOGRAMME),
             dcc.Graph(id=ID_BARRES_TRANCHES),
+            dcc.Graph(id=ID_MORTS_PAR_ANNEE),
         ],
         className="page",
     )
 
 
-def enregistrer_callbacks(app: Dash, communes: pd.DataFrame) -> None:
+def enregistrer_callbacks(
+    app: Dash, communes: pd.DataFrame, soldats: pd.DataFrame
+) -> None:
     """Met à jour les chiffres clés et les graphiques selon les filtres."""
+    toutes_les_tranches = list(config.TRANCHES_POPULATION)
 
     @app.callback(
         Output(ID_RESUME, "children"),
         Output(ID_CARTE, "figure"),
         Output(ID_HISTOGRAMME, "figure"),
         Output(ID_BARRES_TRANCHES, "figure"),
+        Output(ID_MORTS_PAR_ANNEE, "figure"),
         Input(ID_DEPARTEMENTS, "value"),
         Input(ID_TRANCHES, "value"),
         Input(ID_ANNEXEES, "value"),
@@ -66,7 +75,7 @@ def enregistrer_callbacks(app: Dash, communes: pd.DataFrame) -> None:
         departements: list[str] | None,
         tranches: list[str],
         annexees: list[str],
-    ) -> tuple[str, Figure, Figure, Figure]:
+    ) -> tuple[str, Figure, Figure, Figure, Figure]:
         # Le menu renvoie None tant qu'on n'a rien choisi
         departements = departements or []
         exclure_annexees = VALEUR_EXCLURE in annexees
@@ -76,11 +85,18 @@ def enregistrer_callbacks(app: Dash, communes: pd.DataFrame) -> None:
         # Les barres ignorent le filtre de taille : elles servent justement
         # à comparer toutes les tailles entre elles
         toutes_tailles = filtrer_communes(
-            communes, departements, [], exclure_annexees
+            communes, departements, toutes_les_tranches, exclure_annexees
         )
+        # Le taux de toute la France sert de repère sur l'histogramme
+        france = filtrer_communes(
+            communes, [], toutes_les_tranches, exclure_annexees
+        )
+        # Les soldats ne sont filtrés que par département de naissance
+        morts = filtrer_morts(soldats, departements, exclure_annexees)
         return (
             resumer(selection),
-            creer_carte(selection),
-            creer_histogramme(selection),
+            creer_carte(selection, recentrer=bool(departements)),
+            creer_histogramme(selection, taux_global(france)),
             creer_barres_tranches(toutes_tailles),
+            creer_morts_par_annee(morts),
         )

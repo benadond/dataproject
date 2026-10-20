@@ -19,7 +19,7 @@ def test_resumer_vide(communes: pd.DataFrame) -> None:
 
 
 def test_creer_page(communes: pd.DataFrame) -> None:
-    """La page contient les filtres, le résumé et les trois graphiques."""
+    """La page contient les filtres, le résumé et les quatre graphiques."""
     page = creer_page(communes)
     identifiants = [getattr(enfant, "id", None) for enfant in page.children]
     assert identifiants[1:] == [
@@ -27,4 +27,5 @@ def test_creer_page(communes: pd.DataFrame) -> None:
         "carte",
         "histogramme",
         "barres-tranches",
+        "morts-par-annee",
     ]

@@ -21,13 +21,13 @@ def preparer_donnees() -> None:
         clean_data()
 
 
-def creer_app(communes: pd.DataFrame) -> Dash:
-    """Crée l'application Dash à partir de la table des communes."""
+def creer_app(communes: pd.DataFrame, soldats: pd.DataFrame) -> Dash:
+    """Crée l'application Dash à partir des communes et des soldats."""
     app = Dash(__name__)
     app.layout = html.Div(
         [creer_header(), creer_page(communes), creer_footer()]
     )
-    enregistrer_callbacks(app, communes)
+    enregistrer_callbacks(app, communes, soldats)
     return app
 
 
@@ -36,7 +36,8 @@ def main() -> None:
     preparer_donnees()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     communes = lire_table(config.TABLE_COMMUNES)
-    creer_app(communes).run(host=config.HOST, port=config.PORT, debug=config.DEBUG)
+    soldats = lire_table(config.TABLE_CLEANED)
+    creer_app(communes, soldats).run(host=config.HOST, port=config.PORT, debug=config.DEBUG)
 
 
 if __name__ == "__main__":

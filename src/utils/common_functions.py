@@ -22,25 +22,57 @@ def filtrer_communes(
 ) -> pd.DataFrame:
     """Garde les communes qui correspondent aux filtres choisis.
 
-    Une liste vide de départements ou de tranches signifie « aucun
-    filtre » : on garde alors toutes les communes.
+    Une liste vide de départements signifie « toute la France ». Les
+    tranches, elles, sont toutes cochées au départ : n'en cocher aucune
+    ne garde aucune commune.
     """
     masque = pd.Series(True, index=communes.index)
     if departements:
         masque &= communes["departement"].isin(departements)
-    if tranches:
-        dans_une_tranche = pd.Series(False, index=communes.index)
-        for tranche in tranches:
-            minimum, maximum = config.TRANCHES_POPULATION[tranche]
-            dans_une_tranche |= communes["pop_1911"].between(
-                minimum, maximum, inclusive="left"
-            )
-        masque &= dans_une_tranche
+    dans_une_tranche = pd.Series(False, index=communes.index)
+    for tranche in tranches:
+        minimum, maximum = config.TRANCHES_POPULATION[tranche]
+        dans_une_tranche |= communes["pop_1911"].between(
+            minimum, maximum, inclusive="left"
+        )
+    masque &= dans_une_tranche
     if exclure_annexees:
         # L'Alsace-Moselle était allemande en 1914 : ses soldats ont
         # surtout combattu dans l'armée allemande et sont absents de la base.
         masque &= ~communes["annexee_1914"]
     return communes[masque]
+
+
+def filtrer_morts(
+    soldats: pd.DataFrame, departements: list[str], exclure_annexees: bool
+) -> pd.DataFrame:
+    """Garde les soldats nés dans les départements choisis."""
+    masque = pd.Series(True, index=soldats.index)
+    if departements:
+        masque &= soldats["departement"].isin(departements)
+    if exclure_annexees:
+        masque &= ~soldats["departement"].isin(config.ALSACE_MOSELLE)
+    return soldats[masque]
+
+
+def taux_global(communes: pd.DataFrame) -> float:
+    """Calcule le taux de morts pour 1 000 habitants d'un groupe de communes.
+
+    Taux pondéré par la population, et non moyenne des taux : sinon un
+    hameau de 50 habitants pèserait autant que Paris.
+    """
+    population = communes["pop_1911"].sum()
+    if not population:
+        return 0.0
+    return float(1000 * communes["morts"].sum() / population)
+
+
+def morts_par_annee(soldats: pd.DataFrame) -> pd.DataFrame:
+    """Compte les morts de chaque année de la guerre, même sans mort."""
+    annees = range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1)
+    comptage = soldats["annee_deces"].value_counts()
+    comptage = comptage.reindex(annees, fill_value=0)
+    return pd.DataFrame({"annee": list(annees), "morts": comptage.to_numpy()})
 
 
 def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:

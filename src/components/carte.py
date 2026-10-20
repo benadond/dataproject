@@ -4,21 +4,49 @@ import pandas as pd
 import plotly.express as px
 from plotly.graph_objects import Figure
 
+CENTRE_FRANCE = {"lat": 46.6, "lon": 2.4}
+ZOOM_FRANCE = 4.8
+ZOOM_DEPARTEMENT = 7
 
-def creer_carte(communes: pd.DataFrame) -> Figure:
-    """Place un point par commune, coloré selon son taux de morts."""
+
+def creer_carte(communes: pd.DataFrame, recentrer: bool = False) -> Figure:
+    """Place un point par commune, coloré selon son taux de morts.
+
+    Avec recentrer, la carte se centre sur les communes affichées, par
+    exemple celles du département choisi.
+    """
+    centre, zoom = CENTRE_FRANCE, ZOOM_FRANCE
+    if recentrer and not communes.empty:
+        centre = {"lat": communes["lat"].mean(), "lon": communes["lon"].mean()}
+        zoom = ZOOM_DEPARTEMENT
     figure = px.scatter_map(
         communes,
         lat="lat",
         lon="lon",
         color="taux",
         hover_name="nom",
-        hover_data={"lat": False, "lon": False, "taux": ":.1f"},
+        hover_data={
+            "lat": False,
+            "lon": False,
+            "departement": True,
+            "pop_1911": ":,",
+            "morts": ":,",
+            "taux": ":.1f",
+        },
         color_continuous_scale="Reds",
-        zoom=4.5,
-        center={"lat": 46.6, "lon": 2.5},
+        # Au-delà de 80, il n'y a presque que des hameaux : sans plafond,
+        # l'échelle monte à 175 et toute la France paraît pâle
+        range_color=(0, 80),
+        zoom=zoom,
+        center=centre,
+        height=700,
         map_style="carto-positron",
-        labels={"taux": "Morts pour 1 000 hab."},
+        labels={
+            "taux": "Morts pour 1 000 hab.",
+            "departement": "Département",
+            "pop_1911": "Habitants en 1911",
+            "morts": "Morts pour la France",
+        },
         title="Morts pour la France pour 1 000 habitants de 1911",
     )
     figure.update_traces(marker={"size": 4})

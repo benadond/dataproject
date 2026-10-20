@@ -3,17 +3,31 @@
 import pandas as pd
 import pytest
 
-from src.utils.common_functions import filtrer_communes, taux_par_tranche
+import config
+from src.utils.common_functions import (
+    filtrer_communes,
+    filtrer_morts,
+    morts_par_annee,
+    taux_global,
+    taux_par_tranche,
+)
+
+TOUTES = list(config.TRANCHES_POPULATION)
 
 
 def test_filtrer_sans_filtre(communes: pd.DataFrame) -> None:
-    """Sans filtre, toutes les communes sont gardées."""
-    assert len(filtrer_communes(communes, [], [], False)) == 4
+    """Toutes les tailles cochées et aucun département : tout est gardé."""
+    assert len(filtrer_communes(communes, [], TOUTES, False)) == 4
+
+
+def test_filtrer_aucune_tranche(communes: pd.DataFrame) -> None:
+    """Aucune taille cochée : aucune commune n'est gardée."""
+    assert filtrer_communes(communes, [], [], False).empty
 
 
 def test_filtrer_departements(communes: pd.DataFrame) -> None:
     """Seuls les départements choisis sont gardés."""
-    resultat = filtrer_communes(communes, ["50", "1"], [], False)
+    resultat = filtrer_communes(communes, ["50", "1"], TOUTES, False)
     assert resultat["nom"].tolist() == ["Cherbourg", "L'Abergement"]
 
 
@@ -41,7 +55,7 @@ def test_filtrer_borne_de_tranche() -> None:
 
 def test_filtrer_annexees(communes: pd.DataFrame) -> None:
     """L'Alsace-Moselle est retirée quand on le demande."""
-    resultat = filtrer_communes(communes, [], [], True)
+    resultat = filtrer_communes(communes, [], TOUTES, True)
     assert "Strasbourg" not in resultat["nom"].tolist()
     assert len(resultat) == 3
 
@@ -61,3 +75,23 @@ def test_taux_par_tranche_vide(communes: pd.DataFrame) -> None:
     resultat = taux_par_tranche(communes.iloc[0:0])
     assert len(resultat) == 4
     assert (resultat["taux"] == 0).all()
+
+
+def test_taux_global(communes: pd.DataFrame) -> None:
+    """Le taux global est pondéré par la population, et vaut 0 sans commune."""
+    assert taux_global(communes.iloc[[1, 3]]) == pytest.approx(28.35, abs=0.01)
+    assert taux_global(communes.iloc[0:0]) == 0.0
+
+
+def test_filtrer_morts(soldats: pd.DataFrame) -> None:
+    """Les soldats sont filtrés par département de naissance."""
+    assert len(filtrer_morts(soldats, [], False)) == 5
+    assert len(filtrer_morts(soldats, ["50"], False)) == 2
+    assert len(filtrer_morts(soldats, [], True)) == 4
+
+
+def test_morts_par_annee(soldats: pd.DataFrame) -> None:
+    """Une ligne par année de 1914 à 1919, même les années sans mort."""
+    resultat = morts_par_annee(soldats)
+    assert resultat["annee"].tolist() == [1914, 1915, 1916, 1917, 1918, 1919]
+    assert resultat["morts"].tolist() == [1, 2, 0, 0, 1, 0]

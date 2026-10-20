@@ -35,7 +35,7 @@ def creer_filtres(departements: list[str]) -> html.Div:
             dcc.Checklist(
                 id=ID_TRANCHES,
                 options=list(config.TRANCHES_POPULATION),
-                value=[],
+                value=list(config.TRANCHES_POPULATION),
                 inline=True,
             ),
             dcc.Checklist(

@@ -20,3 +20,15 @@ def communes() -> pd.DataFrame:
             "annexee_1914": [False, False, True, False],
         }
     )
+
+
+@pytest.fixture
+def soldats() -> pd.DataFrame:
+    """Cinq soldats, dont un né en Alsace et un sans date de décès."""
+    return pd.DataFrame(
+        {
+            "departement": ["75", "50", "50", "67", "1"],
+            "annee_deces": [1914.0, 1915.0, 1915.0, 1918.0, None],
+            "age": [20.0, 27.0, 30.0, 35.0, None],
+        }
+    )
