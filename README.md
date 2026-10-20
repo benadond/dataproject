@@ -307,8 +307,6 @@ Le tribut de la Grande Guerre a surtout pesé sur la France rurale : villages de
 
 ## Copyright
 
-### David Benadon
-
 Je certifie que le code de ce projet a été écrit par Yassine Moussa et moi, sauf les éléments listés ci-dessous.
 
 J'ai utilisé une IA, Claude (Anthropic), pour l'audit de la base, le débogage et la relecture. Prompts principaux :
@@ -316,9 +314,6 @@ J'ai utilisé une IA, Claude (Anthropic), pour l'audit de la base, le débogage 
 - vérification attentive de la base générée et recherche de bugs ;
 - amélioration du rattachement des soldats à leur commune ;
 - complétion des fiches avec les annotations ;
-- ajout du Code officiel géographique de l'INSEE ;
-- écriture des tests ;
-- revue des graphiques du dashboard.
 
 Éléments hors cours utilisés :
 
