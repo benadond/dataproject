@@ -238,8 +238,116 @@ Les constantes du dashboard sont dans `config.py` : `TRANCHES_POPULATION` (taill
 
 ## Rapport d'analyse
 
-*À compléter.*
+### Distribution des taux
+
+Hors Alsace-Moselle, l'histogramme des communes a un pic vers 35 ‰ (4 722 communes entre 30 et 35 ‰, 4 660 entre 35 et 40 ‰). Le taux médian d'une commune est de 36,7 ‰, au-dessus du taux national (30,3 ‰, pondéré par la population). Les petites communes rurales sont très nombreuses et ont des taux plus élevés : elles pèsent beaucoup dans l'histogramme, peu dans le taux national. La moitié des communes ont moins de 492 habitants en 1911.
+
+À droite, une longue traîne de petites communes : 362 communes dépassent 80 ‰, 72 dépassent 100 ‰, jusqu'à 179,5 ‰ (effet des petits nombres).
+
+### Géographie
+
+La carte est foncée en Bretagne, dans le Massif central et dans l'Ouest rural. Elle est pâle à Paris, Lyon, Bordeaux, Marseille, sur la Côte d'Azur et dans le Nord minier.
+
+| Rang | Département | Taux |
+| --- | --- | --- |
+| 1 | Lozère (48) | 50,5 ‰ |
+| 2 | Mayenne (53) | 44,0 ‰ |
+| 3 | Vendée (85) | 43,1 ‰ |
+| 4 | Côtes-du-Nord (22) | 42,4 ‰ |
+| 5 | Ardèche (07) | 41,4 ‰ |
+
+En bas du classement : les Bouches-du-Rhône (16,3 ‰), la petite couronne parisienne (12,9 à 15,6 ‰) puis l'Alsace-Moselle (2,4 à 3,3 ‰), pour les raisons vues dans les limites. Les grandes villes sont sous le taux national : Paris 21,4 ‰, Bordeaux 19,9 ‰, Lyon 15,8 ‰, Nice 14,7 ‰, Marseille 13,9 ‰.
+
+### Taille de commune
+
+Taux pondérés (somme des morts / somme des populations), hors Alsace-Moselle :
+
+| Taille en 1911 | Taux |
+| --- | --- |
+| Moins de 500 hab. | 38,9 ‰ |
+| 500 à 2 000 hab. | 37,5 ‰ |
+| 2 000 à 10 000 hab. | 30,8 ‰ |
+| Plus de 10 000 hab. | 20,1 ‰ |
+
+Le taux baisse quand la commune grandit. Trois raisons :
+
+- les paysans servaient surtout dans l'infanterie, l'arme la plus exposée ;
+- beaucoup d'ouvriers ont été rappelés dans les usines d'armement ;
+- le biais naissance/résidence : un soldat né au village et parti en ville compte pour son village.
+
+### Morts par année de décès
+
+| Année | Morts |
+| --- | --- |
+| 1914 | 291 810 |
+| 1915 | 325 341 |
+| 1916 | 228 586 |
+| 1917 | 138 388 |
+| 1918 | 209 693 |
+| 1919 | 17 482 |
+
+6 088 soldats ont une année de décès inconnue.
+
+- **1914** : très haut alors que la guerre ne dure que 5 mois (août-décembre). Ce sont les mois les plus meurtriers.
+- **1915** : pic de la guerre.
+- **1917** : creux.
+- **1918** : remontée, avec les offensives du printemps et de l'été.
+- **1919** : morts de blessures ou de maladie.
+
+L'âge médian au décès est de 27 ans (âge moyen 27,9 ans, âge connu pour 1 210 518 soldats).
+
+### Comparaison historique
+
+L'Ined estime entre 1,3 et 1,46 million le nombre de militaires français morts. Notre base ne garde que les Morts pour la France nés en France métropolitaine : 1 217 388 soldats, ce qui est cohérent avec cet ordre de grandeur. Le pic de 1915 et la hiérarchie régionale correspondent aussi à ce que l'on connaît.
+
+### Conclusion
+
+Le tribut de la Grande Guerre a surtout pesé sur la France rurale : villages de l'Ouest et du Massif central en tête, grandes villes et régions industrielles en bas.
 
 ## Copyright
 
-*À compléter.*
+### David Benadon
+
+Je certifie que le code de ce projet a été écrit par Yassine Moussa et moi, sauf les éléments listés ci-dessous.
+
+J'ai utilisé une IA, Claude (Anthropic), pour l'audit de la base, le débogage et la relecture. Prompts principaux :
+
+- vérification attentive de la base générée et recherche de bugs ;
+- amélioration du rattachement des soldats à leur commune ;
+- complétion des fiches avec les annotations ;
+- ajout du Code officiel géographique de l'INSEE ;
+- écriture des tests ;
+- revue des graphiques du dashboard.
+
+Éléments hors cours utilisés :
+
+| Élément | Usage |
+| --- | --- |
+| Expressions régulières (`.str.replace(..., regex=True)`, `fullmatch`) | Normaliser les noms de communes, valider un code de département |
+| `.str.normalize` / `encode` / `decode` | Retirer les accents |
+| `where` | Garder une valeur ou la remplacer selon une condition |
+| `merge` | Joindre soldats et table de correspondance des communes |
+| `groupby().agg` nommé | Une ligne par commune avec des colonnes nommées |
+| `removeprefix` | Retirer `POINT(` des positions |
+| `split(expand=True)` | Séparer x et y d'une position en deux colonnes |
+| `sort_values` | Faire passer les communes peuplées en premier |
+| `drop_duplicates` | Garder une seule correspondance par nom et département |
+| `set_index` | Transformer une table en dictionnaire pour `map` |
+| `set_axis` | Renommer les colonnes avant de concaténer |
+| `map` | Associer un code à une valeur (fusions, noms, morts) |
+| `fillna` | Compléter une colonne avec une autre source |
+| `pd.NA` | Valeur manquante pour les dates inconnues |
+| `iloc` | Accéder à une ligne par sa position |
+| `to_numpy` | Copier des valeurs sans aligner les index |
+| `copy` | Ne pas modifier le DataFrame reçu |
+| Opérateur `~` | Inverser un masque booléen |
+| pyproj (`Transformer`) | Convertir Lambert 93 en latitude/longitude |
+| SQLAlchemy (`create_engine`, `to_sql`, `read_sql`) | Écrire et lire la base SQLite |
+| `zipfile` | Extraire les CSV des archives |
+| `pathlib` | Manipuler les chemins de fichiers |
+| `logging` | Messages de suivi |
+| Annotations `tuple[...]` | Typer les bornes des tranches de population |
+| pytest `tmp_path` | Fichiers temporaires dans les tests |
+| `monkeypatch` et `SimpleNamespace` | Simuler le réseau pour tester `get_data` sans connexion |
+
+Licences des données : Code officiel géographique de l'INSEE sous Licence Ouverte. Pour Mémoire des hommes et l'EHESS, voir la page de la source.
