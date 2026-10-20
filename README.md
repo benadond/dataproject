@@ -90,16 +90,16 @@ Le projet croise quatre sources publiques. `get_data` les télécharge dans `dat
 `clean_data` produit `data/db.sqlite`. Cette base n'est pas versionnée et ne contient que les données filtrées.
 
 1. **Filtre** : mention « Mort pour la France », pays de naissance France, hors outre-mer (départements 97 et 98).
-2. **Complétion** avec les annotations. La date inconnue `0000-00-00` devient une valeur vide.
+2. **Complétion** avec les annotations : dates, lieux de naissance et de décès, grade. La date inconnue `0000-00-00` devient une valeur vide.
 3. **Normalisation des noms** : accents, articles (« Andelys (Les) » → « les andelys »), arrondissements, St/Ste → saint/sainte, tirets et apostrophes.
 4. **Rattachement soldat → commune**, dans cet ordre :
    - nom + département, dans Cassini (communes peuplées en 1911 prioritaires) puis dans la table INSEE ;
-   - anciens départements : Belfort (90) cherché dans le Haut-Rhin (68), Seine et Seine-et-Oise (75, 78) dans 91 à 95, Rhône (69) dans l'Isère (38) ;
+   - anciens départements : un soldat déclaré dans le Haut-Rhin (68) est cherché dans le Territoire de Belfort (90), dans la Seine (75) → 92 à 94, dans la Seine-et-Oise (78) → 91 à 95, dans l'Isère (38) → Rhône (69) ;
    - nom sans article, seulement s'il n'est pas ambigu ;
    - nom unique en France.
 5. **Codes INSEE** ramenés au code de 2021 (communes déléguées, fusions).
 6. **Population 1911 corrigée** si elle est incohérente : plus du double ou moins de la moitié de 1906 **et** de 1921 → moyenne de 1906 et 1921. 8 communes sont concernées.
-7. **Valeurs hors période vidées** : décès hors 1914-1919, âge hors 15-60 ans. Les départements de décès invalides sont vidés ; le pays de décès vaut « France » quand le département est valide.
+7. **Valeurs hors période vidées** : naissance hors 1854-1904, décès hors 1914-1919, âge hors 15-60 ans. Les départements de décès invalides sont vidés ; le pays de décès vaut « France » quand le département est valide.
 8. **Positions** Lambert 93 → latitude et longitude (pyproj).
 9. **Communes de moins de 50 habitants** en 1911 retirées.
 
@@ -240,7 +240,7 @@ Les constantes du dashboard sont dans `config.py` : `TRANCHES_POPULATION` (taill
 
 ### Distribution des taux
 
-Hors Alsace-Moselle, l'histogramme des communes a un pic vers 35 ‰ (4 722 communes entre 30 et 35 ‰, 4 660 entre 35 et 40 ‰). Le taux médian d'une commune est de 36,7 ‰, au-dessus du taux national (30,3 ‰, pondéré par la population). Les petites communes rurales sont très nombreuses et ont des taux plus élevés : elles pèsent beaucoup dans l'histogramme, peu dans le taux national. La moitié des communes ont moins de 492 habitants en 1911.
+Hors Alsace-Moselle, l'histogramme des communes a un pic vers 35 ‰ (4 722 communes entre 30 et 35 ‰, 4 660 entre 35 et 40 ‰). Le taux médian d'une commune est de 36,7 ‰, au-dessus du taux national (30,3 ‰, pondéré par la population). Les petites communes rurales sont très nombreuses et ont des taux plus élevés : elles pèsent beaucoup dans l'histogramme, peu dans le taux national. La moitié des communes ont moins de 491 habitants en 1911.
 
 À droite, une longue traîne de petites communes : 362 communes dépassent 80 ‰, 72 dépassent 100 ‰, jusqu'à 179,5 ‰ (effet des petits nombres).
 
@@ -253,10 +253,10 @@ La carte est foncée en Bretagne, dans le Massif central et dans l'Ouest rural. 
 | 1 | Lozère (48) | 50,5 ‰ |
 | 2 | Mayenne (53) | 44,0 ‰ |
 | 3 | Vendée (85) | 43,1 ‰ |
-| 4 | Côtes-du-Nord (22) | 42,4 ‰ |
+| 4 | Côtes-du-Nord, auj. Côtes-d'Armor (22) | 42,4 ‰ |
 | 5 | Ardèche (07) | 41,4 ‰ |
 
-En bas du classement : les Bouches-du-Rhône (16,3 ‰), la petite couronne parisienne (12,9 à 15,6 ‰) puis l'Alsace-Moselle (2,4 à 3,3 ‰), pour les raisons vues dans les limites. Les grandes villes sont sous le taux national : Paris 21,4 ‰, Bordeaux 19,9 ‰, Lyon 15,8 ‰, Nice 14,7 ‰, Marseille 13,9 ‰.
+En bas du classement : les Bouches-du-Rhône (16,3 ‰), la petite couronne parisienne (12,9 à 15,6 ‰) puis l'Alsace-Moselle (2,4 à 3,3 ‰), pour les raisons vues dans les limites. Les grandes villes sont sous le taux national : Paris 21,4 ‰, Bordeaux 19,9 ‰, Lyon 15,8 ‰, Nice 14,7 ‰, Marseille 13,9 ‰. Même chose pour le bassin minier et les villes industrielles : Lens 16,2 ‰, Liévin 17,8 ‰, Saint-Étienne 20,6 ‰, Le Creusot 21,2 ‰.
 
 ### Taille de commune
 
@@ -286,10 +286,11 @@ Le taux baisse quand la commune grandit. Trois raisons :
 | 1918 | 209 693 |
 | 1919 | 17 482 |
 
-6 088 soldats ont une année de décès inconnue.
+Ces effectifs portent sur tous les soldats de la base, rattachés ou non à une commune. 6 088 soldats ont une année de décès inconnue.
 
 - **1914** : très haut alors que la guerre ne dure que 5 mois (août-décembre). Ce sont les mois les plus meurtriers.
 - **1915** : pic de la guerre.
+- **1916** : encore très haut (Verdun, la Somme).
 - **1917** : creux.
 - **1918** : remontée, avec les offensives du printemps et de l'été.
 - **1919** : morts de blessures ou de maladie.
@@ -337,7 +338,7 @@ J'ai utilisé une IA, Claude (Anthropic), pour l'audit de la base, le débogage 
 | `map` | Associer un code à une valeur (fusions, noms, morts) |
 | `fillna` | Compléter une colonne avec une autre source |
 | `pd.NA` | Valeur manquante pour les dates inconnues |
-| `iloc` | Accéder à une ligne par sa position |
+| `iloc` | Sélectionner des lignes par position dans les tests |
 | `to_numpy` | Copier des valeurs sans aligner les index |
 | `copy` | Ne pas modifier le DataFrame reçu |
 | Opérateur `~` | Inverser un masque booléen |
@@ -345,8 +346,8 @@ J'ai utilisé une IA, Claude (Anthropic), pour l'audit de la base, le débogage 
 | SQLAlchemy (`create_engine`, `to_sql`, `read_sql`) | Écrire et lire la base SQLite |
 | `zipfile` | Extraire les CSV des archives |
 | `pathlib` | Manipuler les chemins de fichiers |
-| `logging` | Messages de suivi |
-| Annotations `tuple[...]` | Typer les bornes des tranches de population |
+| `logging` | Masquer les messages du serveur werkzeug dans `main.py` |
+| Annotations `tuple[...]` | Typer les bornes des tranches de population et les retours de fonctions |
 | pytest `tmp_path` | Fichiers temporaires dans les tests |
 | `monkeypatch` et `SimpleNamespace` | Simuler le réseau pour tester `get_data` sans connexion |
 
