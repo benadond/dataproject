@@ -74,18 +74,76 @@ uv run pytest
 
 ## Data
 
-Le projet croise quatre sources publiques :
+### Sources
 
-| Source | Contenu | Utilisation |
-| --- | --- | --- |
-| [Mémoire des hommes](https://www.memoiredeshommes.defense.gouv.fr) (ministère des Armées) | Base des « Morts pour la France » de la Première Guerre mondiale et annotations des bénévoles | Un soldat par ligne : lieu et date de naissance, date et lieu de décès, grade |
-| [EHESS, « Des villages de Cassini aux communes d'aujourd'hui »](https://didomena.ehess.fr/downloads/kd17cw827) | Historique des lieux habités de France, avec leurs anciens noms et leurs populations | Population de 1911, position géographique, lien entre ancien nom et commune actuelle |
-| [INSEE, code officiel géographique 2021](https://www.insee.fr/fr/information/5057840) | Communes de 2021 et historique de leurs fusions et changements de nom | Rattacher chaque lieu de naissance à son code INSEE de 2021 |
+Le projet croise quatre sources publiques. `get_data` les télécharge dans `data/raw/`. Elles ne sont jamais mises sur Git.
 
-Les données brutes sont téléchargées dans `data/raw/` et ne sont pas versionnées. Après nettoyage, la base SQLite `data/db.sqlite` (elle non plus pas versionnée) contient deux tables :
+| # | Source | Contenu | Utilisation |
+| --- | --- | --- | --- |
+| 1 | [Mémoire des hommes](https://www.memoiredeshommes.defense.gouv.fr) (ministère des Armées) | Base des Morts pour la France de 1914-1918, fiches validées. 2 archives zip, CSV séparés par `;`. | Un soldat par ligne : mention, naissance, décès, grade |
+| 2 | Annotations collaboratives de Mémoire des hommes | 2 archives zip, saisies des bénévoles sur les fiches | Compléter les dates et lieux manquants (valeur la plus fréquente par fiche) |
+| 3 | [EHESS, « Des villages de Cassini aux communes d'aujourd'hui »](https://didomena.ehess.fr/downloads/kd17cw827) | Noms historiques (Cassini, an III, 1801, 1999), code commune 2021, populations 1906, 1911 et 1921, positions en Lambert 93 | Population de 1911, position, lien entre ancien nom et commune actuelle |
+| 4 | [INSEE, Code officiel géographique 2021](https://www.insee.fr/fr/statistiques/fichier/5057840/) | `commune2021.csv` et `mvtcommune2021.csv` | Communes renommées ou fusionnées après 1999, nom officiel 2021 |
 
-- **`cleaned`** : un Mort pour la France né en France métropolitaine par ligne, avec le code INSEE de sa commune de naissance, son département, ses années de naissance et de décès, son âge, son grade et son lieu de décès.
-- **`communes`** : une commune par ligne, avec sa population de 1911, sa position, son nombre de morts et son taux pour 1 000 habitants.
+### Nettoyage (`clean_data`)
+
+`clean_data` produit `data/db.sqlite`. Cette base n'est pas versionnée et ne contient que les données filtrées.
+
+1. **Filtre** : mention « Mort pour la France », pays de naissance France, hors outre-mer (départements 97 et 98).
+2. **Complétion** avec les annotations. La date inconnue `0000-00-00` devient une valeur vide.
+3. **Normalisation des noms** : accents, articles (« Andelys (Les) » → « les andelys »), arrondissements, St/Ste → saint/sainte, tirets et apostrophes.
+4. **Rattachement soldat → commune**, dans cet ordre :
+   - nom + département, dans Cassini (communes peuplées en 1911 prioritaires) puis dans la table INSEE ;
+   - anciens départements : Belfort (90) cherché dans le Haut-Rhin (68), Seine et Seine-et-Oise (75, 78) dans 91 à 95, Rhône (69) dans l'Isère (38) ;
+   - nom sans article, seulement s'il n'est pas ambigu ;
+   - nom unique en France.
+5. **Codes INSEE** ramenés au code de 2021 (communes déléguées, fusions).
+6. **Population 1911 corrigée** si elle est incohérente : plus du double ou moins de la moitié de 1906 **et** de 1921 → moyenne de 1906 et 1921. 8 communes sont concernées.
+7. **Valeurs hors période vidées** : décès hors 1914-1919, âge hors 15-60 ans. Les départements de décès invalides sont vidés ; le pays de décès vaut « France » quand le département est valide.
+8. **Positions** Lambert 93 → latitude et longitude (pyproj).
+9. **Communes de moins de 50 habitants** en 1911 retirées.
+
+### Tables de `data/db.sqlite`
+
+**`cleaned`** : un soldat par ligne.
+
+| Colonne | Contenu |
+| --- | --- |
+| `code_insee` | Code INSEE 2021 de la commune de naissance |
+| `departement` | Département de naissance |
+| `annee_naissance`, `annee_deces`, `age` | Années et âge au décès |
+| `grade` | Grade |
+| `departement_deces`, `pays_deces` | Lieu de décès |
+
+Les noms des soldats ne sont pas gardés : ils ne servent pas à l'analyse.
+
+**`communes`** : une commune par ligne.
+
+| Colonne | Contenu |
+| --- | --- |
+| `code_insee`, `nom`, `departement` | Identité de la commune (nom officiel 2021) |
+| `pop_1911` | Population de 1911 |
+| `lat`, `lon` | Position |
+| `morts` | Morts pour la France nés dans la commune |
+| `taux` | Morts pour 1 000 habitants de 1911 |
+| `annexee_1914` | Alsace-Moselle (57, 67, 68), allemande en 1914 |
+
+### Chiffres clés
+
+- 1 217 388 soldats, dont 1 205 520 rattachés à une commune (99,03 %), répartis dans 34 583 communes.
+- Taux national : 29,1 ‰. Sans l'Alsace-Moselle : 32 992 communes, 1 200 370 morts, 30,3 ‰.
+- 74 soldats sans commune ni département ; 22 avec un pays de décès « Indéterminé ».
+- Environ 0,7 % des soldats sont rattachés par leur nom seul.
+
+### Limites
+
+- **Naissance contre résidence** : la base donne la commune de naissance, rapportée à la population de résidence de 1911. Avec l'exode rural, cela gonfle les villages et baisse les villes.
+- **Soldats non placés** : environ 1 % (noms illisibles, homonymes ambigus).
+- **Communes absentes de Cassini** (ex. Ax-les-Thermes).
+- **Communes récentes** : 428 à 500 soldats rattachés à des communes créées après 1911. Les communes créées entre 1880 et 1911 (ex. Bois-Colombes) sont mal séparées de leur commune mère.
+- **Petits nombres** : taux extrêmes dans les petites communes.
+- **Population étrangère** : les bassins miniers et industriels, avec beaucoup d'étrangers en 1911, ont des taux bas.
+- **Alsace-Moselle** : 2,4 à 3,3 ‰ selon le département. C'est normal : ses hommes étaient mobilisés dans l'armée allemande.
 
 ## Developer Guide
 
