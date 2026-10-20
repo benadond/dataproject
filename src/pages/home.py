@@ -91,12 +91,10 @@ def enregistrer_callbacks(
         france = filtrer_communes(
             communes, [], toutes_les_tranches, exclure_annexees
         )
-        # Les soldats ne sont filtrés que par département de naissance
-        morts = filtrer_morts(soldats, departements, exclure_annexees)
         return (
             resumer(selection),
             creer_carte(selection, recentrer=bool(departements)),
             creer_histogramme(selection, taux_global(france)),
             creer_barres_tranches(toutes_tailles),
-            creer_morts_par_annee(morts),
+            creer_morts_par_annee(filtrer_morts(soldats, selection)),
         )

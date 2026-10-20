@@ -15,13 +15,19 @@ def creer_footer() -> html.Div:
                         href="https://www.memoiredeshommes.defense.gouv.fr",
                         target="_blank",
                     ),
-                    " (base des Morts pour la France) et ",
+                    " (base des Morts pour la France), ",
                     html.A(
                         "EHESS",
                         href="https://didomena.ehess.fr/downloads/kd17cw827",
                         target="_blank",
                     ),
-                    " (des villages de Cassini aux communes d'aujourd'hui).",
+                    " (des villages de Cassini aux communes d'aujourd'hui) et ",
+                    html.A(
+                        "INSEE",
+                        href="https://www.insee.fr/fr/information/5057840",
+                        target="_blank",
+                    ),
+                    " (code officiel géographique 2021).",
                 ]
             ),
             html.P("Réalisé par Yassine Moussa et David Benadon."),

@@ -83,15 +83,30 @@ def test_taux_global(communes: pd.DataFrame) -> None:
     assert taux_global(communes.iloc[0:0]) == 0.0
 
 
-def test_filtrer_morts(soldats: pd.DataFrame) -> None:
-    """Les soldats sont filtrés par département de naissance."""
-    assert len(filtrer_morts(soldats, [], False)) == 5
-    assert len(filtrer_morts(soldats, ["50"], False)) == 2
-    assert len(filtrer_morts(soldats, [], True)) == 4
+def test_filtrer_morts(
+    communes: pd.DataFrame, soldats: pd.DataFrame
+) -> None:
+    """Seuls les soldats nés dans les communes affichées sont gardés."""
+    assert len(filtrer_morts(soldats, communes)) == 5
+    assert len(filtrer_morts(soldats, communes.iloc[[1]])) == 2
+    sans_annexees = filtrer_communes(communes, [], TOUTES, True)
+    assert "67482" not in filtrer_morts(soldats, sans_annexees)["code_insee"].tolist()
+
+
+def test_barres_suivent_les_filtres(
+    communes: pd.DataFrame, soldats: pd.DataFrame
+) -> None:
+    """Sans l'Alsace-Moselle, les barres comptent les soldats des communes
+    affichées dont l'année de décès est connue."""
+    selection = filtrer_communes(communes, [], TOUTES, True)
+    morts = filtrer_morts(soldats, selection)
+    # Paris, Cherbourg (deux) et L'Abergement, dont un sans année de décès
+    assert len(morts) == 4
+    assert morts_par_annee(morts)["morts"].sum() == 3
 
 
 def test_morts_par_annee(soldats: pd.DataFrame) -> None:
     """Une ligne par année de 1914 à 1919, même les années sans mort."""
     resultat = morts_par_annee(soldats)
     assert resultat["annee"].tolist() == [1914, 1915, 1916, 1917, 1918, 1919]
-    assert resultat["morts"].tolist() == [1, 2, 0, 0, 1, 0]
+    assert resultat["morts"].tolist() == [1, 2, 1, 0, 1, 0]

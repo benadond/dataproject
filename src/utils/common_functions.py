@@ -44,15 +44,14 @@ def filtrer_communes(
 
 
 def filtrer_morts(
-    soldats: pd.DataFrame, departements: list[str], exclure_annexees: bool
+    soldats: pd.DataFrame, communes: pd.DataFrame
 ) -> pd.DataFrame:
-    """Garde les soldats nés dans les départements choisis."""
-    masque = pd.Series(True, index=soldats.index)
-    if departements:
-        masque &= soldats["departement"].isin(departements)
-    if exclure_annexees:
-        masque &= ~soldats["departement"].isin(config.ALSACE_MOSELLE)
-    return soldats[masque]
+    """Garde les soldats nés dans les communes affichées.
+
+    Les soldats suivent ainsi tous les filtres des communes, et leur
+    nombre est celui du résumé.
+    """
+    return soldats[soldats["code_insee"].isin(communes["code_insee"])]
 
 
 def taux_global(communes: pd.DataFrame) -> float:

@@ -18,6 +18,14 @@ def test_carte(communes: pd.DataFrame) -> None:
     assert figure.layout.map.center.lon == 2.4
 
 
+def test_carte_survol(communes: pd.DataFrame) -> None:
+    """Le survol affiche « Département : 75 » et non « departement=75 »."""
+    survol = creer_carte(communes).data[0].hovertemplate
+    assert "Département : " in survol
+    assert "Population en 1911 : " in survol
+    assert "=" not in survol
+
+
 def test_carte_recentree(communes: pd.DataFrame) -> None:
     """Recentrée, la carte vise le milieu des communes affichées."""
     figure = creer_carte(communes.iloc[[1]], recentrer=True)

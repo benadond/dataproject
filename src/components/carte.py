@@ -5,8 +5,8 @@ import plotly.express as px
 from plotly.graph_objects import Figure
 
 CENTRE_FRANCE = {"lat": 46.6, "lon": 2.4}
-ZOOM_FRANCE = 4.8
-ZOOM_DEPARTEMENT = 7
+ZOOM_FRANCE = 5.3
+ZOOM_DEPARTEMENT = 7.5
 
 
 def creer_carte(communes: pd.DataFrame, recentrer: bool = False) -> Figure:
@@ -42,13 +42,16 @@ def creer_carte(communes: pd.DataFrame, recentrer: bool = False) -> Figure:
         height=700,
         map_style="carto-positron",
         labels={
-            "taux": "Morts pour 1 000 hab.",
             "departement": "Département",
-            "pop_1911": "Habitants en 1911",
+            "pop_1911": "Population en 1911",
             "morts": "Morts pour la France",
+            "taux": "Morts pour 1 000 hab.",
         },
         title="Morts pour la France pour 1 000 habitants de 1911",
     )
+    # Plotly écrit « Département=34 » : on met « Département : 34 »
+    for trace in figure.data:
+        trace.hovertemplate = trace.hovertemplate.replace("=", " : ")
     figure.update_traces(marker={"size": 4})
     figure.update_layout(margin={"l": 0, "r": 0, "t": 40, "b": 0})
     return figure
