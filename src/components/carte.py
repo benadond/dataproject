@@ -1,4 +1,5 @@
-"""Carte des contours des communes, colorés selon le taux de morts."""
+"""Carte des contours des communes, colorés selon le taux de morts de
+leur département."""
 
 import branca.colormap
 import folium
@@ -37,11 +38,25 @@ def separer_milliers(nombre: int) -> str:
     return f"{nombre:,}".replace(",", " ")
 
 
+def taux_departements(communes: pd.DataFrame) -> dict[str, float]:
+    """Calcule le taux de morts pour 1 000 habitants de chaque département,
+    en additionnant les morts et la population de ses communes.
+
+    Taux pondéré par la population, comme taux_global : la moyenne des
+    taux ferait peser un hameau autant qu'une ville.
+    """
+    totaux = communes.groupby("departement")[["morts", "pop_1911"]].sum()
+    taux = 1000 * totaux["morts"] / totaux["pop_1911"]
+    return taux.fillna(0.0).to_dict()
+
+
 def creer_contours(
     communes: pd.DataFrame, contours: dict[str, dict]
 ) -> dict:
     """Assemble le GeoJSON des communes affichées, avec ce qu'on montre
-    au survol et leur couleur."""
+    au survol et leur couleur, celle du taux de leur département pour que
+    la carte se lise département par département."""
+    taux_dep = taux_departements(communes)
     elements = [
         {
             "type": "Feature",
@@ -52,7 +67,8 @@ def creer_contours(
                 "pop_1911": separer_milliers(commune["pop_1911"]),
                 "morts": separer_milliers(commune["morts"]),
                 "taux": f"{commune['taux']:.1f}",
-                "couleur": couleur(commune["taux"]),
+                "taux_departement": f"{taux_dep[commune['departement']]:.1f}",
+                "couleur": couleur(taux_dep[commune["departement"]]),
             },
         }
         for commune in communes.to_dict("records")
@@ -66,7 +82,8 @@ def creer_carte(
     contours: dict[str, dict],
     recentrer: bool = False,
 ) -> folium.Map:
-    """Dessine le contour de chaque commune, coloré selon son taux de morts.
+    """Dessine le contour de chaque commune, coloré selon le taux de morts
+    de son département.
 
     Avec recentrer, la carte se centre sur les communes affichées, par
     exemple celles du département choisi.
@@ -110,13 +127,21 @@ def ajouter_communes(carte: folium.Map, geojson: dict) -> None:
         },
         highlight_function=lambda _: {"color": "#000000", "weight": 2},
         tooltip=folium.GeoJsonTooltip(
-            fields=["nom", "departement", "pop_1911", "morts", "taux"],
+            fields=[
+                "nom",
+                "departement",
+                "pop_1911",
+                "morts",
+                "taux",
+                "taux_departement",
+            ],
             aliases=[
                 "Commune :",
                 "Département :",
                 "Population en 1911 :",
                 "Morts pour la France :",
                 "Morts pour 1 000 hab. :",
+                "Morts pour 1 000 hab. du département :",
             ],
         ),
     ).add_to(carte)

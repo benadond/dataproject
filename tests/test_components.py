@@ -13,6 +13,7 @@ from src.components.carte import (
     couleur,
     creer_carte,
     creer_contours,
+    taux_departements,
 )
 from src.components.filtres import creer_filtres, libelle_departement
 from src.components.histogramme import creer_histogramme
@@ -50,6 +51,32 @@ def test_contours(communes: pd.DataFrame, contours: dict[str, dict]) -> None:
     assert paris["properties"]["pop_1911"] == "2 888 110"
     assert paris["properties"]["taux"] == "24.2"
     assert paris["properties"]["couleur"] == PALETTE[2]
+
+
+def test_taux_departements(communes: pd.DataFrame) -> None:
+    """Le taux d'un département est pondéré par la population de ses
+    communes."""
+    communes.loc[3, "departement"] = "50"
+    taux = taux_departements(communes)
+    # (1 350 + 20) morts pour (47 924 + 400) habitants
+    assert taux["50"] == pytest.approx(28.35, abs=0.01)
+    assert taux["75"] == pytest.approx(24.24, abs=0.01)
+
+
+def test_contours_couleur_departement(
+    communes: pd.DataFrame, contours: dict[str, dict]
+) -> None:
+    """Deux communes d'un même département ont la couleur du département,
+    même avec des taux très différents."""
+    communes.loc[3, "departement"] = "50"
+    proprietes = {
+        element["properties"]["nom"]: element["properties"]
+        for element in creer_contours(communes, contours)["features"]
+    }
+    assert proprietes["L'Abergement"]["taux"] == "50.0"
+    assert proprietes["L'Abergement"]["taux_departement"] == "28.4"
+    assert proprietes["L'Abergement"]["couleur"] == PALETTE[2]
+    assert proprietes["Cherbourg"]["couleur"] == PALETTE[2]
 
 
 def test_contours_absents(
