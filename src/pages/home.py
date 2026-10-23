@@ -27,6 +27,7 @@ ID_CARTE = "carte"
 ID_HISTOGRAMME = "histogramme"
 ID_BARRES_TRANCHES = "barres-tranches"
 ID_MORTS_PAR_ANNEE = "morts-par-annee"
+STYLE_CARTE = {"width": "100%", "height": "700px", "border": "0"}
 
 
 def resumer(communes: pd.DataFrame) -> str:
@@ -46,7 +47,8 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
         [
             creer_filtres(departements),
             html.P(id=ID_RESUME, className="resume"),
-            dcc.Graph(id=ID_CARTE),
+            # folium produit une page HTML, affichée dans un cadre
+            html.Iframe(id=ID_CARTE, className="carte", style=STYLE_CARTE),
             dcc.Graph(id=ID_HISTOGRAMME),
             dcc.Graph(id=ID_BARRES_TRANCHES),
             dcc.Graph(id=ID_MORTS_PAR_ANNEE),
@@ -56,14 +58,17 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
 
 
 def enregistrer_callbacks(
-    app: Dash, communes: pd.DataFrame, soldats: pd.DataFrame
+    app: Dash,
+    communes: pd.DataFrame,
+    soldats: pd.DataFrame,
+    contours: dict[str, dict],
 ) -> None:
     """Met à jour les chiffres clés et les graphiques selon les filtres."""
     toutes_les_tranches = list(config.TRANCHES_POPULATION)
 
     @app.callback(
         Output(ID_RESUME, "children"),
-        Output(ID_CARTE, "figure"),
+        Output(ID_CARTE, "srcDoc"),
         Output(ID_HISTOGRAMME, "figure"),
         Output(ID_BARRES_TRANCHES, "figure"),
         Output(ID_MORTS_PAR_ANNEE, "figure"),
@@ -75,7 +80,7 @@ def enregistrer_callbacks(
         departements: list[str] | None,
         tranches: list[str],
         annexees: list[str],
-    ) -> tuple[str, Figure, Figure, Figure, Figure]:
+    ) -> tuple[str, str, Figure, Figure, Figure]:
         # Le menu renvoie None tant qu'on n'a rien choisi
         departements = departements or []
         exclure_annexees = VALEUR_EXCLURE in annexees
@@ -93,7 +98,9 @@ def enregistrer_callbacks(
         )
         return (
             resumer(selection),
-            creer_carte(selection, recentrer=bool(departements)),
+            creer_carte(selection, contours, recentrer=bool(departements))
+            .get_root()
+            .render(),
             creer_histogramme(selection, taux_global(france)),
             creer_barres_tranches(toutes_tailles),
             creer_morts_par_annee(filtrer_morts(soldats, selection)),

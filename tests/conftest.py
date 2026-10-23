@@ -22,6 +22,26 @@ def communes() -> pd.DataFrame:
     )
 
 
+def carre(lon: float, lat: float) -> dict:
+    """Un petit carré autour d'un point, en guise de contour de commune."""
+    coins = [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1), (-0.1, -0.1)]
+    return {
+        "type": "Polygon",
+        "coordinates": [[[lon + dx, lat + dy] for dx, dy in coins]],
+    }
+
+
+@pytest.fixture
+def contours() -> dict[str, dict]:
+    """Le contour des quatre communes de test."""
+    return {
+        "75056": carre(2.34, 48.86),
+        "50129": carre(-1.62, 49.64),
+        "67482": carre(7.75, 48.58),
+        "01001": carre(4.93, 46.15),
+    }
+
+
 @pytest.fixture
 def soldats() -> pd.DataFrame:
     """Six soldats : un né en Alsace, un sans date de décès et un né dans

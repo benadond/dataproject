@@ -44,11 +44,13 @@ EXCLURE = [VALEUR_EXCLURE]
 
 @pytest.fixture(name="mettre_a_jour")
 def fixture_mettre_a_jour(
-    communes: pd.DataFrame, soldats: pd.DataFrame
+    communes: pd.DataFrame,
+    soldats: pd.DataFrame,
+    contours: dict[str, dict],
 ) -> Callable[..., tuple[Any, ...]]:
     """Le callback de la page, appelé sans lancer le serveur."""
     app = Dash(__name__)
-    enregistrer_callbacks(app, communes, soldats)
+    enregistrer_callbacks(app, communes, soldats, contours)
     callback = next(iter(app.callback_map.values()))["callback"]
     # Dash enveloppe la fonction : __wrapped__ est celle qu'on a écrite
     return callback.__wrapped__
@@ -60,8 +62,9 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
         None, TOUTES, EXCLURE
     )
     assert resume.startswith("3 communes · 71 370 morts")
-    assert len(carte.data[0].lat) == 3
-    assert carte.layout.map.center.lat == 46.6
+    assert "Paris" in carte
+    assert "Strasbourg" not in carte
+    assert "center: [46.6, 2.4]" in carte
     # 71 370 morts pour 2 936 434 habitants
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
     assert len(barres.data[0].x) == 4
@@ -76,8 +79,8 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
         ["50"], TOUTES, EXCLURE
     )
     assert resume.startswith("1 communes · 1 350 morts")
-    assert carte.layout.map.center.lat == 49.64
-    assert carte.layout.map.zoom == 7.5
+    assert "center: [49.64, -1.62]" in carte
+    assert "Paris" not in carte
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
     assert list(annees.data[0].y) == [0, 2, 0, 0, 0, 0]
 
@@ -88,7 +91,8 @@ def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
         None, ["Moins de 500 hab."], EXCLURE
     )
     assert resume.startswith("1 communes · 20 morts")
-    assert len(carte.data[0].lat) == 1
+    assert "Abergement" in carte
+    assert "Paris" not in carte
     assert (barres.data[0].y > 0).sum() == 2
     # Le seul soldat de L'Abergement n'a pas d'année de décès
     assert list(annees.data[0].y) == [0, 0, 0, 0, 0, 0]
@@ -100,7 +104,7 @@ def test_mettre_a_jour_aucune_tranche(
     """Aucune taille cochée : aucune commune, et rien ne plante."""
     resume, carte, _, _, annees = mettre_a_jour(None, [], EXCLURE)
     assert resume.startswith("0 communes · 0 morts")
-    assert len(carte.data[0].lat) == 0
+    assert "Paris" not in carte
     assert sum(annees.data[0].y) == 0
 
 
@@ -108,5 +112,5 @@ def test_mettre_a_jour_avec_alsace(mettre_a_jour: Callable[..., Any]) -> None:
     """Sans exclusion, Strasbourg et son soldat de 1918 reviennent."""
     resume, carte, _, _, annees = mettre_a_jour(None, TOUTES, [])
     assert resume.startswith("4 communes · 74 370 morts")
-    assert len(carte.data[0].lat) == 4
+    assert "Strasbourg" in carte
     assert list(annees.data[0].y) == [1, 2, 0, 0, 1, 0]

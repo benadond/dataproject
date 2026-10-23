@@ -1,5 +1,9 @@
 """Fonctions communes au dashboard."""
 
+import gzip
+import json
+from pathlib import Path
+
 import pandas as pd
 from sqlalchemy import create_engine
 
@@ -12,6 +16,16 @@ def lire_table(nom: str, url: str = config.DB_URL) -> pd.DataFrame:
     table = pd.read_sql(nom, engine)
     engine.dispose()
     return table
+
+
+def lire_contours(chemin: Path = config.CONTOURS_FILE) -> dict[str, dict]:
+    """Lit les contours des communes, rangés par code INSEE."""
+    with gzip.open(chemin, "rt", encoding="utf8") as fichier:
+        geojson = json.load(fichier)
+    return {
+        commune["properties"]["code"]: commune["geometry"]
+        for commune in geojson["features"]
+    }
 
 
 def filtrer_communes(
