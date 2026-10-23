@@ -7,39 +7,66 @@ from dash import dcc
 from src.components.barres_tranches import creer_barres_tranches
 from src.components.carte import (
     CENTRE_FRANCE,
+    PALETTE,
     ZOOM_DEPARTEMENT,
     ZOOM_FRANCE,
+    couleur,
     creer_carte,
+    creer_contours,
 )
 from src.components.filtres import creer_filtres, libelle_departement
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
 
 
-def test_carte(communes: pd.DataFrame) -> None:
-    """La carte a un point par commune et un titre, et vise la France."""
-    figure = creer_carte(communes)
-    assert len(figure.data[0].lat) == 4
-    assert figure.layout.title.text
-    assert figure.layout.map.center.lon == CENTRE_FRANCE["lon"]
-    assert figure.layout.map.zoom == ZOOM_FRANCE
+def test_carte(
+    communes: pd.DataFrame, contours: dict[str, dict]
+) -> None:
+    """La carte vise la France, avec les contours et une légende titrée."""
+    carte = creer_carte(communes, contours)
+    assert carte.location == [CENTRE_FRANCE["lat"], CENTRE_FRANCE["lon"]]
+    assert carte.options["zoom"] == ZOOM_FRANCE
+    page = carte.get_root().render()
+    assert "Cherbourg" in page
+    assert "Morts pour la France pour 1 000 habitants de 1911" in page
 
 
-def test_carte_survol(communes: pd.DataFrame) -> None:
-    """Le survol affiche « Département : 75 » et non « departement=75 »."""
-    survol = creer_carte(communes).data[0].hovertemplate
-    assert "Département : " in survol
-    assert "Population en 1911 : " in survol
-    assert "=" not in survol
-
-
-def test_carte_recentree(communes: pd.DataFrame) -> None:
+def test_carte_recentree(
+    communes: pd.DataFrame, contours: dict[str, dict]
+) -> None:
     """Recentrée, la carte vise le milieu des communes affichées."""
-    figure = creer_carte(communes.iloc[[1, 3]], recentrer=True)
+    carte = creer_carte(communes.iloc[[1, 3]], contours, recentrer=True)
     # Milieu de Cherbourg (49.64, -1.62) et de L'Abergement (46.15, 4.93)
-    assert figure.layout.map.center.lat == pytest.approx(47.895)
-    assert figure.layout.map.center.lon == pytest.approx(1.655)
-    assert figure.layout.map.zoom == ZOOM_DEPARTEMENT
+    assert carte.location == pytest.approx([47.895, 1.655])
+    assert carte.options["zoom"] == ZOOM_DEPARTEMENT
+
+
+def test_contours(communes: pd.DataFrame, contours: dict[str, dict]) -> None:
+    """Un contour par commune, avec ce qu'affiche l'infobulle."""
+    geojson = creer_contours(communes, contours)
+    assert len(geojson["features"]) == 4
+    paris = geojson["features"][0]
+    assert paris["geometry"] == contours["75056"]
+    assert paris["properties"]["pop_1911"] == "2 888 110"
+    assert paris["properties"]["taux"] == "24.2"
+    assert paris["properties"]["couleur"] == PALETTE[2]
+
+
+def test_contours_absents(
+    communes: pd.DataFrame, contours: dict[str, dict]
+) -> None:
+    """Une commune sans contour connu est simplement laissée de côté."""
+    del contours["50129"]
+    assert len(creer_contours(communes, contours)["features"]) == 3
+
+
+def test_couleur() -> None:
+    """Une couleur par tranche de 10, la plus foncée au-delà de 80."""
+    assert couleur(0) == PALETTE[0]
+    assert couleur(9.9) == PALETTE[0]
+    assert couleur(10) == PALETTE[1]
+    assert couleur(79.9) == PALETTE[-1]
+    assert couleur(175) == PALETTE[-1]
 
 
 def test_histogramme(communes: pd.DataFrame) -> None:
@@ -66,13 +93,16 @@ def test_morts_par_annee(soldats: pd.DataFrame) -> None:
 
 
 def test_graphiques_vides(
-    communes: pd.DataFrame, soldats: pd.DataFrame
+    communes: pd.DataFrame,
+    soldats: pd.DataFrame,
+    contours: dict[str, dict],
 ) -> None:
     """Un filtre qui ne garde aucune commune ne fait pas planter."""
     aucune = communes.iloc[0:0]
-    assert len(creer_carte(aucune).data[0].lat) == 0
+    carte = creer_carte(aucune, contours, recentrer=True)
+    assert carte.get_root().render()
     # Sans commune, la carte recentrée reste sur toute la France
-    assert creer_carte(aucune, recentrer=True).layout.map.zoom == ZOOM_FRANCE
+    assert carte.options["zoom"] == ZOOM_FRANCE
     assert len(creer_histogramme(aucune).data[0].x) == 0
     assert list(creer_barres_tranches(aucune).data[0].y) == [0, 0, 0, 0]
     annees = creer_morts_par_annee(soldats.iloc[0:0])

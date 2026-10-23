@@ -51,11 +51,12 @@ def telecharger_archives(urls: list[str], destination: Path) -> None:
 
 
 def get_data() -> None:
-    """Télécharge les trois sources dans data/raw/."""
+    """Télécharge les sources dans data/raw/."""
     telecharger_archives(config.MPF_URLS, config.MPF_DIR)
     telecharger_archives(config.ANNOTATIONS_URLS, config.ANNOTATIONS_DIR)
     telecharger_fichier(config.CASSINI_URL, config.CASSINI_FILE)
     telecharger_archives(config.INSEE_URLS, config.INSEE_DIR)
+    telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
 
 if __name__ == "__main__":
     get_data()

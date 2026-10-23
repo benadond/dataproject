@@ -81,6 +81,13 @@ INSEE_URLS: list[str] = [
 INSEE_COMMUNES: Path = INSEE_DIR / "commune2021.csv"
 INSEE_MOUVEMENTS: Path = INSEE_DIR / "mvtcommune2021.csv"
 
+# Contours des communes de 2021, simplifiés à 1 km pour garder une carte légère
+CONTOURS_URL: str = (
+    "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs"
+    "/2021/geojson/communes-1000m.geojson.gz"
+)
+CONTOURS_FILE: Path = RAW_DIR / "communes-1000m.geojson.gz"
+
 AGE_MIN: int = 15
 AGE_MAX: int = 60
 ANNEE_DEBUT: int = 1914

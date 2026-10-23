@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "dash>=4.4.1",
+    "folium>=0.20.0",
     "pandas>=3.0.6",
     "plotly>=7.1.0",
     "pyproj>=3.8.0",
