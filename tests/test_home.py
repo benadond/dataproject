@@ -9,33 +9,73 @@ from dash import Dash
 
 import config
 from src.components.filtres import VALEUR_EXCLURE
-from src.pages.home import creer_page, enregistrer_callbacks, resumer
+from src.pages.home import (
+    creer_graphique,
+    creer_page,
+    enregistrer_callbacks,
+    resumer,
+)
+
+
+def texte(composant: Any) -> str:
+    """Le texte d'un composant Dash, sans les balises, espaces fines
+    remplacées par des espaces ordinaires."""
+    if isinstance(composant, str):
+        return composant.replace("\u202f", " ")
+    if isinstance(composant, list):
+        return "".join(texte(enfant) for enfant in composant)
+    return texte(composant.children)
+
+
+def identifiants(composant: Any) -> list[str]:
+    """Les identifiants de tous les composants, dans l'ordre de la page."""
+    trouves = [composant.id] if getattr(composant, "id", None) else []
+    enfants = getattr(composant, "children", None)
+    if not isinstance(enfants, list):
+        enfants = [enfants] if enfants is not None else []
+    for enfant in enfants:
+        if not isinstance(enfant, str):
+            trouves += identifiants(enfant)
+    return trouves
 
 
 def test_resumer(communes: pd.DataFrame) -> None:
     """Le taux global est pondéré par la population."""
-    texte = resumer(communes.iloc[[1, 3]])
+    phrase = texte(resumer(communes.iloc[[1, 3]]))
     # (1 350 + 20) morts pour (47 924 + 400) habitants
-    assert texte.startswith("2 communes · 1 370 morts")
-    assert "28.4 morts pour 1 000 habitants" in texte
+    assert phrase.startswith("Dans les 2 communes retenues, 1 370 Morts")
+    assert "28,4 pour 1 000 habitants" in phrase
 
 
 def test_resumer_vide(communes: pd.DataFrame) -> None:
     """Sans commune, le taux vaut zéro au lieu d'une division par zéro."""
-    assert "0.0 morts" in resumer(communes.iloc[0:0])
+    assert "0,0 pour 1 000" in texte(resumer(communes.iloc[0:0]))
 
 
 def test_creer_page(communes: pd.DataFrame) -> None:
     """La page contient les filtres, le résumé et les quatre graphiques."""
-    page = creer_page(communes)
-    identifiants = [getattr(enfant, "id", None) for enfant in page.children]
-    assert identifiants[1:] == [
+    trouves = identifiants(creer_page(communes))
+    assert [
+        identifiant
+        for identifiant in trouves
+        if not identifiant.startswith("filtre-")
+    ] == [
         "resume",
         "carte",
         "histogramme",
         "barres-tranches",
         "morts-par-annee",
     ]
+
+
+def test_graphique_dans_un_cadre() -> None:
+    """Dash 4 force la hauteur d'un graphique à 100 % de son parent et
+    oublie sa classe : la hauteur vient donc d'un cadre autour de lui,
+    sans quoi le graphique déborde sur les suivants."""
+    cadre = creer_graphique("histogramme")
+    assert cadre.className == "graphique"
+    assert cadre.children.id == "histogramme"
+    assert cadre.children.style == {"height": "100%"}
 
 
 TOUTES = list(config.TRANCHES_POPULATION)
@@ -61,7 +101,7 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
     resume, carte, histogramme, barres, annees = mettre_a_jour(
         None, TOUTES, EXCLURE
     )
-    assert resume.startswith("3 communes · 71 370 morts")
+    assert texte(resume).startswith("Dans les 3 communes retenues, 71 370")
     assert "Paris" in carte
     assert "Strasbourg" not in carte
     assert "center: [46.6, 2.4]" in carte
@@ -78,7 +118,7 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
     resume, carte, histogramme, _, annees = mettre_a_jour(
         ["50"], TOUTES, EXCLURE
     )
-    assert resume.startswith("1 communes · 1 350 morts")
+    assert texte(resume).startswith("Dans les 1 communes retenues, 1 350")
     assert "center: [49.64, -1.62]" in carte
     assert "Paris" not in carte
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
@@ -90,7 +130,7 @@ def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
     resume, carte, _, barres, annees = mettre_a_jour(
         None, ["Moins de 500 hab."], EXCLURE
     )
-    assert resume.startswith("1 communes · 20 morts")
+    assert texte(resume).startswith("Dans les 1 communes retenues, 20 ")
     assert "Abergement" in carte
     assert "Paris" not in carte
     assert (barres.data[0].y > 0).sum() == 2
@@ -103,7 +143,7 @@ def test_mettre_a_jour_aucune_tranche(
 ) -> None:
     """Aucune taille cochée : aucune commune, et rien ne plante."""
     resume, carte, _, _, annees = mettre_a_jour(None, [], EXCLURE)
-    assert resume.startswith("0 communes · 0 morts")
+    assert texte(resume).startswith("Dans les 0 communes retenues, 0 ")
     assert "Paris" not in carte
     assert sum(annees.data[0].y) == 0
 
@@ -111,6 +151,6 @@ def test_mettre_a_jour_aucune_tranche(
 def test_mettre_a_jour_avec_alsace(mettre_a_jour: Callable[..., Any]) -> None:
     """Sans exclusion, Strasbourg et son soldat de 1918 reviennent."""
     resume, carte, _, _, annees = mettre_a_jour(None, TOUTES, [])
-    assert resume.startswith("4 communes · 74 370 morts")
+    assert texte(resume).startswith("Dans les 4 communes retenues, 74 370")
     assert "Strasbourg" in carte
     assert list(annees.data[0].y) == [1, 2, 0, 0, 1, 0]

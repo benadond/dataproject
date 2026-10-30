@@ -4,6 +4,8 @@ import pandas as pd
 import plotly.express as px
 from plotly.graph_objects import Figure
 
+from src.components.theme import BLEU_HORIZON, ENCRE, GARANCE, THEME
+
 
 def creer_histogramme(
     communes: pd.DataFrame, taux_national: float | None = None
@@ -16,16 +18,20 @@ def creer_histogramme(
         # La traîne jusqu'à 180 (des hameaux) écraserait le reste
         range_x=(0, 120),
         labels={"taux": "Morts pour 1 000 habitants"},
-        title="Répartition des communes selon leur taux de morts",
-        color_discrete_sequence=["#b2182b"],
+        color_discrete_sequence=[GARANCE],
+        template=THEME,
     )
-    figure.update_layout(
-        yaxis_title="Nombre de communes", bargap=0.05, margin={"t": 80}
+    figure.update_traces(
+        marker_opacity=0.85,
+        hovertemplate="%{x} pour 1 000 hab.<br>%{y:,} communes<extra></extra>",
     )
+    figure.update_layout(yaxis_title="Nombre de communes", bargap=0.08)
     if taux_national is not None:
         figure.add_vline(
             x=taux_national,
-            line_dash="dash",
-            annotation_text=f"France : {taux_national:.1f}",
+            line={"dash": "dot", "color": BLEU_HORIZON, "width": 2},
+            annotation_text=f"France : {taux_national:.1f}".replace(".", ","),
+            annotation_font={"color": ENCRE, "size": 12},
+            annotation_position="top right",
         )
     return figure

@@ -1,0 +1,185 @@
+/* Style du dashboard : chargé automatiquement par Dash depuis assets/.
+   Bleu horizon (uniformes de 1915) et rouge garance (pantalons de 1914)
+   pour les données, le reste en encre sur fond blanc. */
+
+@import url("https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&family=Libre+Franklin:wght@400;600&display=swap");
+
+:root {
+  --fond: #ffffff;
+  --bande: #f2f3f1;
+  --encre: #1c2431;
+  --gris: #5d6673;
+  --filet: #d9dbd6;
+  --bleu-horizon: #6e8aa5;
+  --garance: #a3201d;
+  --titres: "Source Serif 4", Georgia, serif;
+  --texte: "Libre Franklin", "Helvetica Neue", Arial, sans-serif;
+  --largeur: 1120px;
+
+  /* Variables des composants Dash 4 (menu, cases) */
+  --Dash-Fill-Interactive-Strong: var(--garance);
+  --Dash-Stroke-Strong: var(--filet);
+  --Dash-Font-Family: var(--texte);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--encre);
+  font-family: var(--texte);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+a { color: var(--encre); text-underline-offset: 3px; }
+a:hover { color: var(--garance); }
+
+:focus-visible { outline: 2px solid var(--bleu-horizon); outline-offset: 2px; }
+
+/* En-tête */
+
+.header {
+  max-width: var(--largeur);
+  margin: 0 auto;
+  padding: 48px 24px 32px;
+}
+
+.header h1 {
+  margin: 0;
+  max-width: 22ch;
+  font-family: var(--titres);
+  font-weight: 600;
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.15;
+}
+
+.header .intro {
+  max-width: 64ch;
+  margin: 16px 0 0;
+  font-size: 17px;
+  color: var(--gris);
+}
+
+/* Filtres : une bande sous le titre, les trois réglages côte à côte */
+
+.filtres {
+  background: var(--bande);
+  border-top: 1px solid var(--filet);
+  border-bottom: 1px solid var(--filet);
+  padding: 20px max(24px, calc((100% - var(--largeur)) / 2 + 24px));
+  display: grid;
+  grid-template-columns: minmax(240px, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
+  grid-auto-flow: column;
+  column-gap: 40px;
+  align-items: start;
+}
+
+.filtres label { cursor: pointer; }
+
+.filtres > label {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.filtres > label + * { grid-row: span 2; }
+
+/* La case d'Alsace-Moselle laisse la troisième ligne à sa note */
+.filtres > #filtre-annexees { grid-row: auto; }
+
+.filtres .note {
+  grid-column: 3;
+  grid-row: 3;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--gris);
+}
+
+.tailles .dash-options-list-option { margin-right: 20px; }
+
+/* Contenu : une seule colonne, chaque graphique sur toute la largeur */
+
+.page {
+  padding-bottom: 24px;
+}
+
+.contenu {
+  max-width: var(--largeur);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.resume {
+  margin: 40px 0 8px;
+  max-width: 52ch;
+  font-family: var(--titres);
+  font-size: clamp(20px, 2vw, 24px);
+  line-height: 1.45;
+}
+
+.resume strong { font-weight: 600; white-space: nowrap; }
+.resume strong.taux { color: var(--garance); }
+
+.bloc {
+  margin-top: 48px;
+  padding-top: 24px;
+  border-top: 1px solid var(--filet);
+}
+
+.bloc h2 {
+  margin: 0;
+  font-family: var(--titres);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.bloc > .note {
+  margin: 6px 0 16px;
+  max-width: 68ch;
+  color: var(--gris);
+}
+
+.carte {
+  display: block;
+  width: 100%;
+  height: 680px;
+  border: 1px solid var(--filet);
+}
+
+.graphique { height: 440px; }
+
+/* Pied de page */
+
+.footer {
+  max-width: var(--largeur);
+  margin: 48px auto 0;
+  padding: 24px 24px 40px;
+  border-top: 1px solid var(--filet);
+  font-size: 14px;
+  color: var(--gris);
+}
+
+.footer p { margin: 0 0 6px; max-width: 90ch; }
+
+/* Écrans plus étroits : les filtres passent les uns sous les autres */
+
+@media (max-width: 900px) {
+  .header { padding: 32px 16px 24px; }
+  .filtres {
+    padding: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
+  }
+  .filtres > label + * { grid-row: auto; margin-bottom: 16px; }
+  .filtres .note { grid-column: auto; grid-row: auto; margin-top: -8px; }
+  .contenu { padding: 0 16px; }
+  .bloc { margin-top: 36px; }
+  .carte { height: 460px; }
+  .graphique { height: 360px; }
+  .footer { padding: 24px 16px 32px; }
+}

@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.express as px
 from plotly.graph_objects import Figure
 
+from src.components.theme import GARANCE, THEME
 from src.utils.common_functions import taux_par_tranche
 
 
@@ -22,8 +23,18 @@ def creer_barres_tranches(communes: pd.DataFrame) -> Figure:
             "morts": "Morts pour la France",
             "habitants": "Habitants en 1911",
         },
-        title="Taux de morts selon la taille de la commune",
-        color_discrete_sequence=["#b2182b"],
+        color_discrete_sequence=[GARANCE],
+        template=THEME,
     )
-    figure.update_traces(textposition="outside", cliponaxis=False)
+    figure.update_traces(
+        textposition="outside",
+        cliponaxis=False,
+        texttemplate="%{y:.1f}",
+        hovertemplate=(
+            "<b>%{x}</b><br>%{y:.1f} morts pour 1 000 habitants<br>"
+            "%{customdata[0]:,} communes · %{customdata[1]:,} morts"
+            "<extra></extra>"
+        ),
+    )
+    figure.update_layout(xaxis_title=None)
     return figure
