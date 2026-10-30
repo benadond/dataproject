@@ -9,6 +9,7 @@ from src.components.carte import (
     CENTRE_FRANCE,
     PALETTE,
     ZOOM_DEPARTEMENT,
+    ZOOM_DETAIL,
     ZOOM_FRANCE,
     couleur,
     creer_carte,
@@ -77,6 +78,18 @@ def test_contours_couleur_departement(
     assert proprietes["L'Abergement"]["taux_departement"] == "28.4"
     assert proprietes["L'Abergement"]["couleur"] == PALETTE[2]
     assert proprietes["Cherbourg"]["couleur"] == PALETTE[2]
+    # De près, chaque commune reprend la couleur de son propre taux
+    assert proprietes["L'Abergement"]["couleur_commune"] == PALETTE[5]
+    assert proprietes["Cherbourg"]["couleur_commune"] == PALETTE[2]
+
+
+def test_carte_detail_au_zoom(
+    communes: pd.DataFrame, contours: dict[str, dict]
+) -> None:
+    """À partir de ZOOM_DETAIL, la carte passe aux couleurs des communes."""
+    page = creer_carte(communes, contours).get_root().render()
+    assert f"getZoom() >= {ZOOM_DETAIL}" in page
+    assert "couleur_commune" in page
 
 
 def test_contours_absents(
@@ -97,9 +110,8 @@ def test_couleur() -> None:
 
 
 def test_histogramme(communes: pd.DataFrame) -> None:
-    """L'histogramme a un titre et des axes nommés."""
+    """L'histogramme a des axes nommés."""
     figure = creer_histogramme(communes)
-    assert figure.layout.title.text
     assert figure.layout.xaxis.title.text == "Morts pour 1 000 habitants"
     assert figure.layout.yaxis.title.text == "Nombre de communes"
     # Sans taux national, aucune ligne n'est tracée
@@ -116,7 +128,6 @@ def test_morts_par_annee(soldats: pd.DataFrame) -> None:
     """Une barre par année de la guerre."""
     figure = creer_morts_par_annee(soldats)
     assert list(figure.data[0].x) == [1914, 1915, 1916, 1917, 1918, 1919]
-    assert figure.layout.title.text
 
 
 def test_graphiques_vides(
@@ -145,7 +156,6 @@ def test_barres_tranches(communes: pd.DataFrame) -> None:
         "2 000 à 10 000 hab.",
         "Plus de 10 000 hab.",
     ]
-    assert figure.layout.title.text
     assert figure.layout.yaxis.title.text == "Morts pour 1 000 habitants"
 
 

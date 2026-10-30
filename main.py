@@ -1,6 +1,11 @@
 """Point d'entrée : prépare les données puis lance le dashboard."""
 
 import logging
+import os
+import shutil
+import subprocess
+import threading
+import webbrowser
 
 import pandas as pd
 from dash import Dash, html
@@ -31,12 +36,22 @@ def creer_app(
 ) -> Dash:
     """Crée l'application Dash à partir des communes, des soldats et des
     contours des communes."""
-    app = Dash(__name__)
+    app = Dash(__name__, title="Le tribut de la Grande Guerre")
     app.layout = html.Div(
         [creer_header(), creer_page(communes), creer_footer()]
     )
     enregistrer_callbacks(app, communes, soldats, contours)
     return app
+
+
+def ouvrir_navigateur(url: str) -> None:
+    """Ouvre l'URL dans le navigateur. Sous WSL, le module webbrowser
+    échoue (gio) : on passe alors par explorer.exe, côté Windows."""
+    explorer = shutil.which("explorer.exe")
+    if explorer:
+        subprocess.Popen([explorer, url])
+    else:
+        webbrowser.open(url)
 
 
 def main() -> None:
@@ -46,6 +61,12 @@ def main() -> None:
     communes = lire_table(config.TABLE_COMMUNES)
     soldats = lire_table(config.TABLE_CLEANED)
     contours = lire_contours()
+    url = f"http://{config.HOST}:{config.PORT}"
+    print(f"Dashboard disponible sur {url} (Ctrl+C pour arrêter)")
+    # En mode debug, le rechargeur relance le script : on n'ouvre
+    # le navigateur qu'une fois, depuis le processus parent
+    if not os.environ.get("WERKZEUG_RUN_MAIN"):
+        threading.Timer(1, ouvrir_navigateur, args=[url]).start()
     creer_app(communes, soldats, contours).run(
         host=config.HOST, port=config.PORT, debug=config.DEBUG
     )

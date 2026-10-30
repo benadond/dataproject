@@ -4,6 +4,7 @@ import pandas as pd
 import plotly.express as px
 from plotly.graph_objects import Figure
 
+from src.components.theme import GARANCE, THEME
 from src.utils.common_functions import morts_par_annee
 
 
@@ -15,9 +16,13 @@ def creer_morts_par_annee(soldats: pd.DataFrame) -> Figure:
         y="morts",
         text_auto=",",
         labels={"annee": "Année du décès", "morts": "Morts pour la France"},
-        title="Morts pour la France par année de décès",
-        color_discrete_sequence=["#b2182b"],
+        color_discrete_sequence=[GARANCE],
+        template=THEME,
     )
-    figure.update_traces(textposition="outside", cliponaxis=False)
-    figure.update_layout(xaxis={"dtick": 1}, separators=", ")
+    figure.update_traces(
+        textposition="outside",
+        cliponaxis=False,
+        hovertemplate="<b>%{x}</b><br>%{y:,} morts<extra></extra>",
+    )
+    figure.update_layout(xaxis={"dtick": 1, "title": None})
     return figure

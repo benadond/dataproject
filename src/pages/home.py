@@ -2,6 +2,7 @@
 
 import pandas as pd
 from dash import Dash, Input, Output, dcc, html
+from dash.development.base_component import Component
 from plotly.graph_objects import Figure
 
 import config
@@ -27,17 +28,54 @@ ID_CARTE = "carte"
 ID_HISTOGRAMME = "histogramme"
 ID_BARRES_TRANCHES = "barres-tranches"
 ID_MORTS_PAR_ANNEE = "morts-par-annee"
-STYLE_CARTE = {"width": "100%", "height": "700px", "border": "0"}
+# Sans barre d'outils Plotly : le survol suffit et la page reste sobre
+CONFIG_GRAPHIQUE = dcc.Graph.Config(displayModeBar=False, responsive=True)
 
 
-def resumer(communes: pd.DataFrame) -> str:
-    """Donne le nombre de communes, de morts et le taux global."""
-    morts = communes["morts"].sum()
-    texte = (
-        f"{len(communes):,} communes · {morts:,} morts pour la France · "
-        f"{taux_global(communes):.1f} morts pour 1 000 habitants"
+def separer_milliers(nombre: int) -> str:
+    """Écrit 71370 sous la forme « 71 370 »."""
+    return f"{nombre:,}".replace(",", "\u202f")
+
+
+def resumer(communes: pd.DataFrame) -> list:
+    """Donne, en une phrase, le nombre de communes, de morts et le taux
+    global, les chiffres mis en valeur."""
+    taux = f"{taux_global(communes):.1f}".replace(".", ",")
+    return [
+        "Dans les ",
+        html.Strong(separer_milliers(len(communes))),
+        " communes retenues, ",
+        html.Strong(separer_milliers(int(communes["morts"].sum()))),
+        " Morts pour la France sont nés, soit ",
+        html.Strong(taux, className="taux"),
+        " pour 1 000 habitants de 1911.",
+    ]
+
+
+def creer_panneau(
+    titre: str, note: str, contenu: Component, classe: str = ""
+) -> html.Section:
+    """Encadre un graphique avec son titre et une phrase pour le lire."""
+    return html.Section(
+        [html.H2(titre), html.P(note, className="note"), contenu],
+        className=f"bloc {classe}".strip(),
     )
-    return texte.replace(",", " ")
+
+
+def creer_graphique(identifiant: str) -> html.Div:
+    """Crée un graphique Plotly sans barre d'outils, dans un cadre qui
+    fixe sa hauteur.
+
+    Dash 4 impose au graphique une hauteur de 100 % de son parent et ne
+    lui transmet pas sa classe : sans ce cadre, sa hauteur vaut zéro et
+    il déborde sur les graphiques suivants.
+    """
+    return html.Div(
+        dcc.Graph(
+            id=identifiant, config=CONFIG_GRAPHIQUE, style={"height": "100%"}
+        ),
+        className="graphique",
+    )
 
 
 def creer_page(communes: pd.DataFrame) -> html.Div:
@@ -46,12 +84,44 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
     return html.Div(
         [
             creer_filtres(departements),
-            html.P(id=ID_RESUME, className="resume"),
-            # folium produit une page HTML, affichée dans un cadre
-            html.Iframe(id=ID_CARTE, className="carte", style=STYLE_CARTE),
-            dcc.Graph(id=ID_HISTOGRAMME),
-            dcc.Graph(id=ID_BARRES_TRANCHES),
-            dcc.Graph(id=ID_MORTS_PAR_ANNEE),
+            html.Main(
+                [
+                    html.P(id=ID_RESUME, className="resume"),
+                    creer_panneau(
+                        "Le tribut de chaque département",
+                        "Vue de loin, chaque commune prend la couleur du taux "
+                        "de son département ; zoomez pour voir celle de son "
+                        "propre taux. Survolez une commune pour ses chiffres.",
+                        dcc.Loading(
+                            # folium produit une page HTML, affichée dans
+                            # un cadre
+                            html.Iframe(id=ID_CARTE, className="carte"),
+                            color="#a3201d",
+                            type="dot",
+                        ),
+                        "bloc-carte",
+                    ),
+                    creer_panneau(
+                        "Comment se répartissent les communes",
+                        "La ligne pointillée marque le taux de toute la "
+                        "France.",
+                        creer_graphique(ID_HISTOGRAMME),
+                    ),
+                    creer_panneau(
+                        "Villages, bourgs et villes",
+                        "Ce graphique ignore le filtre de taille pour comparer "
+                        "toutes les tailles entre elles.",
+                        creer_graphique(ID_BARRES_TRANCHES),
+                    ),
+                    creer_panneau(
+                        "Année après année",
+                        "Les soldats nés dans les communes retenues, selon "
+                        "l'année de leur mort.",
+                        creer_graphique(ID_MORTS_PAR_ANNEE),
+                    ),
+                ],
+                className="contenu",
+            ),
         ],
         className="page",
     )
@@ -80,7 +150,7 @@ def enregistrer_callbacks(
         departements: list[str] | None,
         tranches: list[str],
         annexees: list[str],
-    ) -> tuple[str, str, Figure, Figure, Figure]:
+    ) -> tuple[list, str, Figure, Figure, Figure]:
         # Le menu renvoie None tant qu'on n'a rien choisi
         departements = departements or []
         exclure_annexees = VALEUR_EXCLURE in annexees
