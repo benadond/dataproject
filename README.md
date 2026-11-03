@@ -159,7 +159,8 @@ projet-data/
 ├── src/
 │   ├── components/          # un fichier par élément du dashboard
 │   ├── pages/
-│   │   └── home.py          # mise en page et callback de la page d'accueil
+│   │   ├── home.py          # mise en page et callback de la page d'accueil
+│   │   └── about.py         # page « À propos » : méthode, sources et limites
 │   └── utils/
 │       ├── get_data.py      # téléchargement des données brutes
 │       ├── clean_data.py    # nettoyage et remplissage de la base
@@ -173,6 +174,7 @@ flowchart LR
     B -->|clean_data| C[(data/db.sqlite)]
     C -->|lire_table| D[main.py]
     D --> E[pages/home.py]
+    D --> G[pages/about.py]
     E --> F[components/]
 ```
 
@@ -186,7 +188,7 @@ Le dashboard utilise [Dash](https://dash.plotly.com/) et [Plotly Express](https:
 
 #### Démarrage
 
-`main.py` vérifie que la base existe (sinon il appelle `get_data()` puis `clean_data()`), lit les tables `communes` et `cleaned` avec `lire_table`, puis construit l'application dans `creer_app` : en-tête, page d'accueil et pied de page. Les deux tables sont chargées une seule fois en mémoire au démarrage : chaque changement de filtre ne fait que filtrer des DataFrames, sans relire la base.
+`main.py` vérifie que la base existe (sinon il appelle `get_data()` puis `clean_data()`), lit les tables `communes` et `cleaned` avec `lire_table`, puis construit l'application dans `creer_app` : barre de navigation, en-tête, page affichée et pied de page. Un `dcc.Location` suit l'adresse de la page : le callback `afficher_page` affiche la page d'accueil sur `/` et la page « À propos » sur `/about`, et met en valeur le lien correspondant dans la barre de navigation (`creer_navbar`). Les deux tables sont chargées une seule fois en mémoire au démarrage : chaque changement de filtre ne fait que filtrer des DataFrames, sans relire la base.
 
 #### Les composants (`src/components/`)
 
@@ -194,6 +196,7 @@ Chaque fichier contient une fonction `creer_...` qui reçoit des données déjà
 
 | Fichier | Fonction | Rôle |
 | --- | --- | --- |
+| `navbar.py` | `creer_navbar(page_active)` | Liens vers les deux pages, celui de la page affichée mis en valeur |
 | `header.py` | `creer_header()` | Titre et phrase d'introduction |
 | `filtres.py` | `creer_filtres(departements)` | Menu des départements, cases des tailles de commune, case Alsace-Moselle |
 | `carte.py` | `creer_carte(communes, recentrer)` | Carte `px.scatter_map`. L'échelle de couleur est bornée de 0 à 80, sinon quelques hameaux à plus de 150 rendraient toute la France pâle. Avec `recentrer=True`, la carte se centre sur la moyenne des positions des communes affichées, avec un zoom de 7,5 au lieu de 5,3. |

@@ -8,15 +8,21 @@ import threading
 import webbrowser
 
 import pandas as pd
-from dash import Dash, html
+from dash import Dash, Input, Output, dcc, html
 
 import config
 from src.components.footer import creer_footer
 from src.components.header import creer_header
+from src.components.navbar import creer_navbar
+from src.pages.about import creer_page_about
 from src.pages.home import creer_page, enregistrer_callbacks
 from src.utils.clean_data import clean_data
 from src.utils.common_functions import lire_contours, lire_table
 from src.utils.get_data import get_data, telecharger_fichier
+
+ID_URL = "url"
+ID_NAVBAR = "navbar"
+ID_CONTENU = "contenu-page"
 
 
 def preparer_donnees() -> None:
@@ -36,10 +42,34 @@ def creer_app(
 ) -> Dash:
     """Crée l'application Dash à partir des communes, des soldats et des
     contours des communes."""
-    app = Dash(__name__, title="Le tribut de la Grande Guerre")
-    app.layout = html.Div(
-        [creer_header(), creer_page(communes), creer_footer()]
+    # Les composants de la page d'accueil n'existent pas quand on affiche
+    # « À propos » : Dash ne doit pas s'en plaindre
+    app = Dash(
+        __name__,
+        title="Le tribut de la Grande Guerre",
+        suppress_callback_exceptions=True,
     )
+    app.layout = html.Div(
+        [
+            dcc.Location(id=ID_URL),
+            html.Div(creer_navbar(), id=ID_NAVBAR),
+            creer_header(),
+            html.Div(id=ID_CONTENU),
+            creer_footer(),
+        ]
+    )
+
+    @app.callback(
+        Output(ID_NAVBAR, "children"),
+        Output(ID_CONTENU, "children"),
+        Input(ID_URL, "pathname"),
+    )
+    def afficher_page(adresse: str | None) -> tuple[html.Nav, html.Div | html.Main]:
+        if adresse == "/about":
+            return creer_navbar(adresse), creer_page_about()
+        # Toute autre adresse mène à la page d'accueil
+        return creer_navbar("/"), creer_page(communes)
+
     enregistrer_callbacks(app, communes, soldats, contours)
     return app
 

@@ -17,11 +17,12 @@ def test_creer_app(
     soldats: pd.DataFrame,
     contours: dict[str, dict],
 ) -> None:
-    """L'application Dash est créée avec une mise en page et un callback."""
+    """L'application Dash est créée avec une mise en page et deux
+    callbacks : celui des pages et celui des filtres."""
     app = creer_app(communes, soldats, contours)
     assert isinstance(app, Dash)
     assert app.layout is not None
-    assert len(app.callback_map) == 1
+    assert len(app.callback_map) == 2
 
 
 def test_lire_table(tmp_path: Path) -> None:
