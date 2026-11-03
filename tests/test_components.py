@@ -19,6 +19,7 @@ from src.components.carte import (
 from src.components.filtres import creer_filtres, libelle_departement
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
+from src.components.navbar import PAGES, creer_navbar
 
 
 def test_carte(
@@ -176,3 +177,10 @@ def test_filtres_tries() -> None:
     )
     options = menu.to_plotly_json()["props"]["options"]
     assert [option["label"] for option in options] == ["01", "02", "10"]
+
+
+def test_navbar() -> None:
+    """Un lien par page, seul celui de la page affichée est mis en valeur."""
+    liens = creer_navbar("/about").children[1].children
+    assert [lien.href for lien in liens] == list(PAGES)
+    assert [lien.className for lien in liens] == ["", "lien-actif"]
