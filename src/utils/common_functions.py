@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 
 import config
 
@@ -16,6 +16,18 @@ def lire_table(nom: str, url: str = config.DB_URL) -> pd.DataFrame:
     table = pd.read_sql(nom, engine)
     engine.dispose()
     return table
+
+
+def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
+    """Donne le nom des colonnes d'une table, vide si elle n'existe pas."""
+    engine = create_engine(url)
+    inspecteur = inspect(engine)
+    noms = []
+    if inspecteur.has_table(nom):
+        for colonne in inspecteur.get_columns(nom):
+            noms.append(colonne["name"])
+    engine.dispose()
+    return noms
 
 
 def lire_contours(chemin: Path = config.CONTOURS_FILE) -> dict[str, dict]:
@@ -111,3 +123,52 @@ def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
     )
     totaux["taux"] = (1000 * totaux["morts"] / totaux["habitants"]).fillna(0)
     return totaux.rename_axis("tranche").reset_index()
+
+
+def liste_des_mois() -> list[str]:
+    """Donne les mois de la guerre, d'août 1914 à décembre 1919, sous la
+    forme « 1914-08 »."""
+    mois = []
+    for annee in range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1):
+        for numero in range(1, 13):
+            avant_la_guerre = (
+                annee == config.ANNEE_DEBUT and numero < config.MOIS_DEBUT
+            )
+            if not avant_la_guerre:
+                mois.append(f"{annee}-{numero:02d}")
+    return mois
+
+
+def morts_par_mois(
+    soldats: pd.DataFrame, communes: pd.DataFrame
+) -> pd.DataFrame:
+    """Compte les morts de chaque département de naissance, mois par mois,
+    et les rapporte à sa population de 1911 (pour 10 000 habitants).
+
+    Chaque département a une ligne pour chaque mois, même sans mort : la
+    carte animée doit montrer tous les départements à chaque image.
+    """
+    # Population de 1911 de chaque département, d'après les communes retenues
+    population = communes.groupby("departement")["pop_1911"].sum()
+
+    # Nombre de morts pour chaque (département, année, mois) : on compte
+    # d'abord sur les nombres, bien plus vite que sur 1,2 million de textes
+    groupes = soldats.groupby(["departement", "annee_deces", "mois_deces"])
+    comptes: pd.DataFrame = groupes.size().reset_index(name="morts")
+
+    # Clé « 1914-08 », calculée sur quelques milliers de lignes seulement
+    annees = comptes["annee_deces"].astype(int).astype(str)
+    numeros = comptes["mois_deces"].astype(int).astype(str).str.zfill(2)
+    comptes["mois"] = annees + "-" + numeros
+    morts = comptes.set_index(["departement", "mois"])["morts"]
+
+    # Grille complète : tous les départements × tous les mois, 0 par défaut
+    grille = pd.MultiIndex.from_product(
+        [population.index, liste_des_mois()], names=["departement", "mois"]
+    )
+    morts = morts.reindex(grille, fill_value=0)
+
+    tableau = morts.reset_index()
+    habitants = tableau["departement"].map(population)
+    tableau["taux"] = (10_000 * tableau["morts"] / habitants).fillna(0.0)
+    return tableau

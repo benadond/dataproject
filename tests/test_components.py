@@ -12,14 +12,18 @@ from src.components.carte import (
     ZOOM_DETAIL,
     ZOOM_FRANCE,
     couleur,
+    couleurs_par_mois,
     creer_carte,
     creer_contours,
+    libelle_mois,
+    pas_mensuel,
     taux_departements,
 )
 from src.components.filtres import creer_filtres, libelle_departement
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
 from src.components.navbar import PAGES, creer_navbar
+from src.utils.common_functions import morts_par_mois
 
 
 def test_carte(
@@ -184,3 +188,57 @@ def test_navbar() -> None:
     liens = creer_navbar("/about").children[1].children
     assert [lien.href for lien in liens] == list(PAGES)
     assert [lien.className for lien in liens] == ["", "lien-actif"]
+
+
+
+def test_libelle_mois() -> None:
+    """Le panneau affiche les mois en toutes lettres."""
+    assert libelle_mois("1914-08") == "août 1914"
+    assert libelle_mois("1919-12") == "décembre 1919"
+
+
+def test_pas_mensuel_sans_mort() -> None:
+    """Sans aucun mort, l'échelle garde une largeur non nulle."""
+    tableau = pd.DataFrame({"taux": [0.0, 0.0]})
+    assert pas_mensuel(tableau) == 1.0 / len(PALETTE)
+
+
+def test_couleurs_par_mois() -> None:
+    """Chaque département reçoit une couleur par mois, dans l'ordre des
+    mois, la dernière au-delà du haut de l'échelle."""
+    tableau = pd.DataFrame(
+        {
+            "departement": ["50", "50", "75"],
+            "mois": ["1914-09", "1914-08", "1914-08"],
+            "taux": [0.0, 15.0, 2.5],
+        }
+    )
+    couleurs = couleurs_par_mois(tableau, pas=1.0)
+    # Août avant septembre, même si le tableau est dans le désordre
+    assert couleurs["50"] == [PALETTE[-1], PALETTE[0]]
+    assert couleurs["75"] == [PALETTE[2]]
+
+
+def test_carte_avec_animation(
+    communes: pd.DataFrame,
+    soldats: pd.DataFrame,
+    contours: dict[str, dict],
+) -> None:
+    """Avec les morts de chaque mois, la carte reçoit le panneau de lecture,
+    d'août 1914 à décembre 1919."""
+    carte = creer_carte(
+        communes, contours, morts_du_mois=morts_par_mois(soldats, communes)
+    )
+    page = carte.get_root().render()
+    assert "animation-mois" in page
+    assert "Bilan 1914-1919" in page
+    assert "ao\\u00fbt 1914" in page
+    assert "d\\u00e9cembre 1919" in page
+
+
+def test_carte_sans_animation(
+    communes: pd.DataFrame, contours: dict[str, dict]
+) -> None:
+    """Sans les morts de chaque mois, la carte reste celle du bilan."""
+    page = creer_carte(communes, contours).get_root().render()
+    assert "animation-mois" not in page

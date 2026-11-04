@@ -9,7 +9,11 @@ from dash import Dash
 
 from main import creer_app
 from src.utils.clean_data import enregistrer_tables
-from src.utils.common_functions import lire_contours, lire_table
+from src.utils.common_functions import (
+    colonnes_table,
+    lire_contours,
+    lire_table,
+)
 
 
 def test_creer_app(
@@ -50,3 +54,12 @@ def test_lire_contours(tmp_path: Path) -> None:
     with gzip.open(chemin, "wt", encoding="utf8") as fichier:
         json.dump(geojson, fichier)
     assert lire_contours(chemin) == {"50129": geometrie}
+
+
+def test_colonnes_table(tmp_path: Path) -> None:
+    """Les colonnes d'une table, aucune si elle n'existe pas."""
+    url = f"sqlite:///{tmp_path / 'test.sqlite'}"
+    table = pd.DataFrame({"code_insee": ["50129"], "mois_deces": [3.0]})
+    enregistrer_tables({"cleaned": table}, url)
+    assert colonnes_table("cleaned", url) == ["code_insee", "mois_deces"]
+    assert colonnes_table("absente", url) == []

@@ -17,7 +17,11 @@ from src.components.navbar import creer_navbar
 from src.pages.about import creer_page_about
 from src.pages.home import creer_page, enregistrer_callbacks
 from src.utils.clean_data import clean_data
-from src.utils.common_functions import lire_contours, lire_table
+from src.utils.common_functions import (
+    colonnes_table,
+    lire_contours,
+    lire_table,
+)
 from src.utils.get_data import get_data, telecharger_fichier
 
 ID_URL = "url"
@@ -27,7 +31,10 @@ ID_CONTENU = "contenu-page"
 
 def preparer_donnees() -> None:
     """Télécharge et nettoie les données si la base n'existe pas encore."""
-    if not config.DB_PATH.exists():
+    # Une base d'avant la carte animée n'a pas le mois de décès : on la
+    # reconstruit
+    base_a_jour = "mois_deces" in colonnes_table(config.TABLE_CLEANED)
+    if not config.DB_PATH.exists() or not base_a_jour:
         get_data()
         clean_data()
     # Les contours sont arrivés après la base : on les télécharge aussi

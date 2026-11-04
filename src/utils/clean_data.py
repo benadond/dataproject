@@ -315,6 +315,17 @@ def extraire_annee(dates: pd.Series) -> pd.Series:
     return annees.where(annees > 0)
 
 
+def ajouter_mois_deces(soldats: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute le mois de décès (1 à 12), vide si la date est incomplète
+    (« 1916-00-00 ») ou si l'année de décès est hors de la guerre."""
+    soldats = soldats.copy()
+    # La date est écrite AAAA-MM-JJ : le mois est aux caractères 5 et 6
+    mois = pd.to_numeric(soldats["deces_jour_mois_annee"].str[5:7])
+    mois_valide = mois.between(1, 12) & soldats["annee_deces"].notna()
+    soldats["mois_deces"] = mois.where(mois_valide)
+    return soldats
+
+
 def ajouter_lieu_deces(soldats: pd.DataFrame) -> pd.DataFrame:
     """Ajoute le département et le pays de décès."""
     soldats = soldats.copy()
@@ -396,6 +407,7 @@ def clean_data() -> None:
     )
     soldats = ajouter_cles(completer_soldats(soldats, annotations))
     soldats = ajouter_age(rattacher_cassini(soldats, cassini, insee))
+    soldats = ajouter_mois_deces(soldats)
     soldats = ajouter_lieu_deces(soldats)
     soldats = soldats.rename(columns={"id_grade_intitule": "grade"})
     colonnes = [
@@ -403,6 +415,7 @@ def clean_data() -> None:
         "departement",
         "annee_naissance",
         "annee_deces",
+        "mois_deces",
         "age",
         "grade",
         "departement_deces",
