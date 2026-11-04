@@ -31,6 +31,23 @@ PALETTE = [
 # l'échelle monte à 175 et toute la France paraît pâle
 TAUX_MAX = 80
 PAS = TAUX_MAX // len(PALETTE)
+# Animation mois par mois : durée d'affichage de chaque mois, en ms
+DUREE_MOIS = 800
+TITRE_MOIS = "Morts du mois pour 10 000 habitants"
+NOMS_DES_MOIS = [
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+]
 STYLE_INFOBULLE = (
     "font-family: 'Libre Franklin', Arial, sans-serif; font-size: 13px;"
     "color: #1c2431; background: #ffffff; border: 1px solid #d9dbd6;"
@@ -93,12 +110,15 @@ def creer_carte(
     communes: pd.DataFrame,
     contours: dict[str, dict],
     recentrer: bool = False,
+    morts_du_mois: pd.DataFrame | None = None,
 ) -> folium.Map:
     """Dessine le contour de chaque commune, coloré selon le taux de morts
     de son département, ou selon le sien à partir de ZOOM_DETAIL.
 
     Avec recentrer, la carte se centre sur les communes affichées, par
-    exemple celles du département choisi.
+    exemple celles du département choisi. Avec morts_du_mois (le tableau
+    de morts_par_mois), la carte reçoit un bouton lecture qui la colore
+    mois après mois.
     """
     centre, zoom = CENTRE_FRANCE, ZOOM_FRANCE
     if recentrer and not communes.empty:
@@ -116,7 +136,11 @@ def creer_carte(
     geojson = creer_contours(communes, contours)
     # Sans commune, folium refuse une infobulle sur des champs absents
     if geojson["features"]:
-        ajouter_communes(carte, geojson)
+        communes_dessinees = ajouter_communes(carte, geojson)
+        if morts_du_mois is not None and not morts_du_mois.empty:
+            AnimationMensuelle(
+                carte, communes_dessinees, morts_du_mois
+            ).add_to(carte)
     legende = branca.colormap.StepColormap(
         PALETTE,
         index=list(range(0, TAUX_MAX + 1, PAS)),
@@ -169,7 +193,7 @@ class CouleursSelonZoom(MacroElement):
         self.zoom = ZOOM_DETAIL
 
 
-def ajouter_communes(carte: folium.Map, geojson: dict) -> None:
+def ajouter_communes(carte: folium.Map, geojson: dict) -> folium.GeoJson:
     """Ajoute les contours colorés et leur infobulle à la carte."""
     communes = folium.GeoJson(
         geojson,
@@ -204,3 +228,240 @@ def ajouter_communes(carte: folium.Map, geojson: dict) -> None:
     )
     communes.add_to(carte)
     CouleursSelonZoom(carte, communes).add_to(carte)
+    return communes
+
+
+def libelle_mois(cle: str) -> str:
+    """Écrit « 1914-08 » sous la forme « août 1914 »."""
+    annee, numero = cle.split("-")
+    return f"{NOMS_DES_MOIS[int(numero) - 1]} {annee}"
+
+
+def pas_mensuel(morts_du_mois: pd.DataFrame) -> float:
+    """Donne la largeur d'une tranche de couleur pour les taux du mois.
+
+    Le haut de l'échelle est le 98e centile, et non le maximum : sinon
+    août et septembre 1914 écrasent l'échelle et les autres mois paraissent
+    pâles. Il est le même pour tous les mois, pour qu'on puisse les
+    comparer.
+    """
+    plafond = float(morts_du_mois["taux"].quantile(0.98))
+    if plafond <= 0:
+        plafond = 1.0
+    return plafond / len(PALETTE)
+
+
+def couleurs_par_mois(
+    morts_du_mois: pd.DataFrame, pas: float
+) -> dict[str, list[str]]:
+    """Range, pour chaque département, la couleur de chacun de ses mois,
+    dans l'ordre des mois."""
+    tableau = morts_du_mois.sort_values(["departement", "mois"])
+    departements: list[str] = tableau["departement"].to_list()
+    taux: list[float] = tableau["taux"].to_list()
+
+    couleurs: dict[str, list[str]] = {}
+    for position, departement in enumerate(departements):
+        tranche = min(int(taux[position] // pas), len(PALETTE) - 1)
+        if departement not in couleurs:
+            couleurs[departement] = []
+        couleurs[departement].append(PALETTE[tranche])
+    return couleurs
+
+
+class AnimationMensuelle(MacroElement):
+    """Ajoute à la carte un bouton lecture, un curseur des mois et un
+    bouton « Bilan ».
+
+    Pendant l'animation, chaque commune prend la couleur du taux de son
+    département pour le mois affiché. « Bilan » rend la carte de toute la
+    guerre. Les couleurs sont calculées en Python : le navigateur n'a qu'à
+    les appliquer.
+    """
+
+    _template = Template(
+        """
+        {% macro html(this, kwargs) %}
+        <style>
+            .animation-mois {
+                background: #ffffff; border: 1px solid #d9dbd6;
+                padding: 8px 10px; width: 280px; color: #1c2431;
+                font-family: 'Libre Franklin', Arial, sans-serif;
+                font-size: 13px;
+            }
+            .animation-mois .ligne { display: flex; gap: 6px;
+                align-items: center; }
+            .animation-mois button { border: 1px solid #1c2431;
+                background: #ffffff; cursor: pointer; padding: 2px 8px;
+                font: inherit; }
+            .animation-mois button.actif { background: #a3201d;
+                border-color: #a3201d; color: #ffffff; }
+            .animation-mois input { flex: 1; accent-color: #a3201d; }
+            .animation-mois .mois { font-size: 16px; font-weight: 600;
+                margin: 4px 0 2px; }
+            .animation-mois .total { color: #5d6673; }
+            .animation-mois .echelle { display: flex; margin-top: 6px; }
+            .animation-mois .echelle span { flex: 1; height: 10px; }
+            .animation-mois .bornes { display: flex;
+                justify-content: space-between; color: #5d6673;
+                font-size: 11px; }
+        </style>
+        {% endmacro %}
+
+        {% macro script(this, kwargs) %}
+        (function () {
+            var carte = {{ this.carte.get_name() }};
+            var communes = {{ this.communes.get_name() }};
+            var libelles = {{ this.libelles|tojson }};
+            var totaux = {{ this.totaux|tojson }};
+            var couleurs = {{ this.couleurs|tojson }};
+            var palette = {{ this.palette|tojson }};
+            var dernier = libelles.length - 1;
+            // -1 : la carte du bilan ; 0, 1, 2… : le mois affiché
+            var indice = -1;
+            var minuterie = null;
+
+            // Le style du bilan (qui gère déjà le zoom), recoloré par mois
+            var styleBilan = communes.options.style;
+            communes.options.style = function (commune) {
+                var style = styleBilan(commune);
+                if (indice < 0) {
+                    return style;
+                }
+                var mois = couleurs[commune.properties.departement];
+                var couleur = mois ? mois[indice] : "#ffffff";
+                var nouveau = Object.assign({}, style, {fillColor: couleur});
+                // De loin, la bordure prend la couleur du remplissage
+                if (style.color !== "#ffffff") {
+                    nouveau.color = couleur;
+                }
+                return nouveau;
+            };
+
+            // Le panneau de commande, en bas à gauche
+            var panneau = L.control({position: "bottomleft"});
+            panneau.onAdd = function () {
+                var div = L.DomUtil.create("div", "animation-mois");
+                var cases = "";
+                for (var i = 0; i < palette.length; i++) {
+                    cases += '<span style="background:' + palette[i] + '"></span>';
+                }
+                div.innerHTML =
+                    '<div class="ligne">' +
+                    '<button class="lecture">▶</button>' +
+                    '<input class="curseur" type="range" min="0" max="' +
+                    dernier + '" value="0">' +
+                    '<button class="bilan actif">Bilan</button></div>' +
+                    '<div class="mois">Bilan 1914-1919</div>' +
+                    '<div class="total">Appuyez sur ▶ pour voir chaque mois</div>' +
+                    '<div class="echelle">' + cases + '</div>' +
+                    '<div class="bornes"><span>0</span>' +
+                    '<span>{{ this.titre }}</span>' +
+                    '<span>{{ this.maximum }}+</span></div>';
+                // Cliquer ou glisser dans le panneau ne déplace pas la carte
+                L.DomEvent.disableClickPropagation(div);
+                L.DomEvent.disableScrollPropagation(div);
+                return div;
+            };
+            panneau.addTo(carte);
+
+            var div = panneau.getContainer();
+            var boutonLecture = div.querySelector(".lecture");
+            var boutonBilan = div.querySelector(".bilan");
+            var curseur = div.querySelector(".curseur");
+            var titre = div.querySelector(".mois");
+            var total = div.querySelector(".total");
+            var echelle = div.querySelector(".echelle");
+            var bornes = div.querySelector(".bornes");
+
+            function montrer(nouvelIndice) {
+                indice = nouvelIndice;
+                var enBilan = indice < 0;
+                // L'échelle du mois ne sert qu'en mode mois par mois
+                echelle.style.display = enBilan ? "none" : "flex";
+                bornes.style.display = enBilan ? "none" : "flex";
+                // La légende du bilan (branca) ne vaut que pour le bilan
+                var legendes = document.querySelectorAll(".legend");
+                for (var j = 0; j < legendes.length; j++) {
+                    legendes[j].style.display = enBilan ? "" : "none";
+                }
+                boutonBilan.classList.toggle("actif", enBilan);
+                if (enBilan) {
+                    titre.textContent = "Bilan 1914-1919";
+                    total.textContent = "Appuyez sur ▶ pour voir chaque mois";
+                } else {
+                    curseur.value = indice;
+                    titre.textContent = libelles[indice];
+                    total.textContent = totaux[indice] + " morts ce mois-ci";
+                }
+                communes.setStyle(communes.options.style);
+            }
+
+            function arreter() {
+                clearInterval(minuterie);
+                minuterie = null;
+                boutonLecture.textContent = "▶";
+            }
+
+            function avancer() {
+                if (indice >= dernier) {
+                    arreter();
+                    return;
+                }
+                montrer(indice + 1);
+            }
+
+            boutonLecture.addEventListener("click", function () {
+                if (minuterie) {
+                    arreter();
+                    return;
+                }
+                // À la fin (ou depuis le bilan), on repart d'août 1914
+                if (indice < 0 || indice >= dernier) {
+                    montrer(0);
+                }
+                boutonLecture.textContent = "❚❚";
+                minuterie = setInterval(avancer, {{ this.duree }});
+            });
+
+            curseur.addEventListener("input", function () {
+                arreter();
+                montrer(parseInt(curseur.value, 10));
+            });
+
+            boutonBilan.addEventListener("click", function () {
+                arreter();
+                montrer(-1);
+            });
+
+            echelle.style.display = "none";
+            bornes.style.display = "none";
+        })();
+        {% endmacro %}
+        """
+    )
+
+    def __init__(
+        self,
+        carte: folium.Map,
+        communes: folium.GeoJson,
+        morts_du_mois: pd.DataFrame,
+    ) -> None:
+        super().__init__()
+        self.carte = carte
+        self.communes = communes
+        self.duree = DUREE_MOIS
+        self.titre = TITRE_MOIS
+        self.palette = PALETTE
+
+        # Les mois dans l'ordre, et le total de morts de chacun
+        totaux_par_mois = morts_du_mois.groupby("mois")["morts"].sum()
+        self.libelles = []
+        self.totaux = []
+        for cle, total in totaux_par_mois.items():
+            self.libelles.append(libelle_mois(str(cle)))
+            self.totaux.append(separer_milliers(int(total)))
+
+        pas = pas_mensuel(morts_du_mois)
+        self.maximum = f"{pas * len(PALETTE):.0f}"
+        self.couleurs = couleurs_par_mois(morts_du_mois, pas)

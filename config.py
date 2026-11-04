@@ -92,6 +92,8 @@ AGE_MIN: int = 15
 AGE_MAX: int = 60
 ANNEE_DEBUT: int = 1914
 ANNEE_FIN: int = 1919
+# La carte animée commence à l'entrée en guerre, en août 1914
+MOIS_DEBUT: int = 8
 ALSACE_MOSELLE: list[str] = ["57", "67", "68"]
 ANCIENS_DEPARTEMENTS: dict[str, list[str]] = {
     "68": ["90"],

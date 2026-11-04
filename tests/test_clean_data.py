@@ -10,6 +10,7 @@ from src.utils.clean_data import (
     ajouter_age,
     ajouter_cles,
     ajouter_lieu_deces,
+    ajouter_mois_deces,
     code_actuel,
     code_departement,
     communes_1911,
@@ -485,6 +486,29 @@ def test_ajouter_age() -> None:
     assert pd.isna(resultat.loc[3, "annee_deces"])
     assert pd.isna(resultat.loc[2, "annee_naissance"])
     assert pd.isna(resultat.loc[4, "annee_naissance"])
+
+
+def test_ajouter_mois_deces() -> None:
+    """Le mois est gardé si la date est complète et pendant la guerre."""
+    soldats = pd.DataFrame(
+        {
+            "deces_jour_mois_annee": [
+                "1916-10-09",
+                "1916-00-00",
+                "1955-06-30",
+                pd.NA,
+            ],
+            "annee_deces": [1916, 1916, pd.NA, pd.NA],
+        },
+    )
+    soldats["deces_jour_mois_annee"] = soldats[
+        "deces_jour_mois_annee"
+    ].astype(pd.StringDtype())
+    resultat = ajouter_mois_deces(soldats)
+    assert resultat.loc[0, "mois_deces"] == 10
+    assert pd.isna(resultat.loc[1, "mois_deces"])
+    assert pd.isna(resultat.loc[2, "mois_deces"])
+    assert pd.isna(resultat.loc[3, "mois_deces"])
 
 
 def test_ajouter_lieu_deces() -> None:

@@ -20,6 +20,7 @@ from src.components.morts_par_annee import creer_morts_par_annee
 from src.utils.common_functions import (
     filtrer_communes,
     filtrer_morts,
+    morts_par_mois,
     taux_global,
 )
 
@@ -91,7 +92,9 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
                         "Le tribut de chaque département",
                         "Vue de loin, chaque commune prend la couleur du taux "
                         "de son département ; zoomez pour voir celle de son "
-                        "propre taux. Survolez une commune pour ses chiffres.",
+                        "propre taux. Survolez une commune pour ses chiffres. "
+                        "Le bouton ▶, en bas à gauche, rejoue la guerre mois "
+                        "par mois, d'août 1914 à décembre 1919.",
                         dcc.Loading(
                             # folium produit une page HTML, affichée dans
                             # un cadre
@@ -162,16 +165,22 @@ def enregistrer_callbacks(
         toutes_tailles = filtrer_communes(
             communes, departements, toutes_les_tranches, exclure_annexees
         )
+        morts = filtrer_morts(soldats, selection)
         # Le taux de toute la France sert de repère sur l'histogramme
         france = filtrer_communes(
             communes, [], toutes_les_tranches, exclure_annexees
         )
         return (
             resumer(selection),
-            creer_carte(selection, contours, recentrer=bool(departements))
+            creer_carte(
+                selection,
+                contours,
+                recentrer=bool(departements),
+                morts_du_mois=morts_par_mois(morts, selection),
+            )
             .get_root()
             .render(),
             creer_histogramme(selection, taux_global(france)),
             creer_barres_tranches(toutes_tailles),
-            creer_morts_par_annee(filtrer_morts(soldats, selection)),
+            creer_morts_par_annee(morts),
         )

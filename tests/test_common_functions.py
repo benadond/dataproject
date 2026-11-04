@@ -7,7 +7,9 @@ import config
 from src.utils.common_functions import (
     filtrer_communes,
     filtrer_morts,
+    liste_des_mois,
     morts_par_annee,
+    morts_par_mois,
     taux_global,
     taux_par_tranche,
 )
@@ -111,3 +113,32 @@ def test_morts_par_annee(soldats: pd.DataFrame) -> None:
     resultat = morts_par_annee(soldats)
     assert resultat["annee"].tolist() == [1914, 1915, 1916, 1917, 1918, 1919]
     assert resultat["morts"].tolist() == [1, 2, 1, 0, 1, 0]
+
+
+def test_liste_des_mois() -> None:
+    """Les mois vont d'août 1914 à décembre 1919, sans trou."""
+    mois = liste_des_mois()
+    assert mois[0] == "1914-08"
+    assert mois[1] == "1914-09"
+    assert mois[-1] == "1919-12"
+    # 5 mois en 1914, puis 12 par an de 1915 à 1919
+    assert len(mois) == 5 + 5 * 12
+
+
+def test_morts_par_mois(
+    communes: pd.DataFrame, soldats: pd.DataFrame
+) -> None:
+    """Chaque département a une ligne par mois, même sans mort, et son taux
+    est rapporté à sa population de 1911."""
+    tableau = morts_par_mois(soldats, communes)
+    # 4 départements dans les communes, 65 mois chacun
+    assert len(tableau) == 4 * 65
+    manche = tableau[tableau["departement"] == "50"].set_index("mois")
+    # Cherbourg : deux morts en mars 1915, pour 47 924 habitants
+    assert manche.loc["1915-03", "morts"] == 2
+    assert manche.loc["1915-03", "taux"] == pytest.approx(
+        10_000 * 2 / 47_924
+    )
+    assert manche.loc["1915-04", "morts"] == 0
+    # Le soldat sans date et celui né hors des communes ne comptent pas
+    assert tableau["morts"].sum() == 4
