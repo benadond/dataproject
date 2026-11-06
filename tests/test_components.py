@@ -15,6 +15,7 @@ from src.components.carte import (
     couleurs_par_mois,
     creer_carte,
     creer_contours,
+    dictionnaire_departements,
     libelle_mois,
     pas_mensuel,
     taux_departements,
@@ -56,7 +57,7 @@ def test_contours(communes: pd.DataFrame, contours: dict[str, dict]) -> None:
     assert paris["geometry"] == contours["75056"]
     assert paris["properties"]["pop_1911"] == "2 888 110"
     assert paris["properties"]["taux"] == "24.2"
-    assert paris["properties"]["couleur"] == PALETTE[2]
+    assert paris["properties"]["couleur_commune"] == PALETTE[2]
 
 
 def test_taux_departements(communes: pd.DataFrame) -> None:
@@ -69,20 +70,29 @@ def test_taux_departements(communes: pd.DataFrame) -> None:
     assert taux["75"] == pytest.approx(24.24, abs=0.01)
 
 
+def test_dictionnaire_departements(communes: pd.DataFrame) -> None:
+    """Le dictionnaire associe à chaque département sa couleur et son taux."""
+    communes.loc[3, "departement"] = "50"
+    departements = dictionnaire_departements(communes)
+    assert departements["50"]["couleur"] == PALETTE[2]
+    assert departements["50"]["taux"] == "28.4"
+    assert departements["75"]["taux"] == "24.2"
+
+
 def test_contours_couleur_departement(
     communes: pd.DataFrame, contours: dict[str, dict]
 ) -> None:
-    """Deux communes d'un même département ont la couleur du département,
-    même avec des taux très différents."""
+    """Deux communes d'un même département partagent le style de leur
+    département dans le dictionnaire JavaScript."""
     communes.loc[3, "departement"] = "50"
+    deps = dictionnaire_departements(communes)
+    assert deps["50"]["taux"] == "28.4"
+    assert deps["50"]["couleur"] == PALETTE[2]
     proprietes = {
         element["properties"]["nom"]: element["properties"]
         for element in creer_contours(communes, contours)["features"]
     }
     assert proprietes["L'Abergement"]["taux"] == "50.0"
-    assert proprietes["L'Abergement"]["taux_departement"] == "28.4"
-    assert proprietes["L'Abergement"]["couleur"] == PALETTE[2]
-    assert proprietes["Cherbourg"]["couleur"] == PALETTE[2]
     # De près, chaque commune reprend la couleur de son propre taux
     assert proprietes["L'Abergement"]["couleur_commune"] == PALETTE[5]
     assert proprietes["Cherbourg"]["couleur_commune"] == PALETTE[2]

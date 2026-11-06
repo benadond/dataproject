@@ -3,6 +3,7 @@
 import gzip
 import json
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect
@@ -30,12 +31,83 @@ def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
     return noms
 
 
-def lire_contours(chemin: Path = config.CONTOURS_FILE) -> dict[str, dict]:
-    """Lit les contours des communes, rangés par code INSEE."""
+def simplifier_anneau(anneau: list[list[float]]) -> list[list[float]]:
+    """Arrondit les points à 3 décimales et filtre les doublons consécutifs.
+
+    Args:
+        anneau (list[list[float]]): Liste ordonnée de coordonnées [lon, lat].
+
+    Returns:
+        list[list[float]]: Anneau aux coordonnées arrondies sans répétitions.
+    """
+    nouveau: list[list[float]] = []
+    for pt in anneau:
+        p = [round(float(pt[0]), 3), round(float(pt[1]), 3)]
+        if not nouveau or p != nouveau[-1]:
+            nouveau.append(p)
+    if len(nouveau) >= 3 and nouveau[0] != nouveau[-1]:
+        nouveau.append(list(nouveau[0]))
+    if len(nouveau) < 4 <= len(anneau):
+        return [[round(float(x), 3) for x in pt] for pt in anneau]
+    return nouveau
+
+
+def simplifier_coordonnees(geometrie: dict[str, Any]) -> dict[str, Any]:
+    """Arrondit les coordonnées à 3 décimales et filtre les doublons.
+
+    Args:
+        geometrie (dict[str, Any]): Géométrie GeoJSON brute.
+
+    Returns:
+        dict[str, Any]: Géométrie GeoJSON allégée.
+    """
+    type_geom = geometrie.get("type")
+    coords = geometrie.get("coordinates")
+    if not coords or type_geom not in ("Polygon", "MultiPolygon", "Point"):
+        return geometrie
+
+    if type_geom == "Point":
+        return {
+            "type": "Point",
+            "coordinates": [
+                round(float(coords[0]), 3),
+                round(float(coords[1]), 3),
+            ],
+        }
+
+    if type_geom == "Polygon":
+        return {
+            "type": "Polygon",
+            "coordinates": [simplifier_anneau(anneau) for anneau in coords],
+        }
+
+    # MultiPolygon
+    return {
+        "type": "MultiPolygon",
+        "coordinates": [
+            [simplifier_anneau(anneau) for anneau in polygone]
+            for polygone in coords
+        ],
+    }
+
+
+def lire_contours(
+    chemin: Path = config.CONTOURS_FILE,
+) -> dict[str, dict[str, Any]]:
+    """Lit les contours des communes avec coordonnées arrondies à 3 décimales.
+
+    Args:
+        chemin (Path): Chemin vers le fichier compressé GeoJSON.
+
+    Returns:
+        dict[str, dict[str, Any]]: Contours simplifiés par code INSEE.
+    """
     with gzip.open(chemin, "rt", encoding="utf8") as fichier:
         geojson = json.load(fichier)
     return {
-        commune["properties"]["code"]: commune["geometry"]
+        commune["properties"]["code"]: simplifier_coordonnees(
+            commune["geometry"]
+        )
         for commune in geojson["features"]
     }
 

@@ -77,6 +77,17 @@ def taux_departements(communes: pd.DataFrame) -> dict[str, float]:
     return {str(dep): float(val) for dep, val in taux.fillna(0.0).items()}
 
 
+def dictionnaire_departements(
+    communes: pd.DataFrame,
+) -> dict[str, dict[str, str]]:
+    """Associe à chaque département sa couleur et son taux formaté."""
+    taux_dep = taux_departements(communes)
+    return {
+        str(dep): {"couleur": couleur(val), "taux": f"{val:.1f}"}
+        for dep, val in taux_dep.items()
+    }
+
+
 def creer_contours(
     communes: pd.DataFrame, contours: dict[str, dict]
 ) -> dict:
@@ -84,25 +95,27 @@ def creer_contours(
     au survol et leurs deux couleurs : celle du taux de leur département,
     pour lire la France département par département, et celle de leur
     propre taux, pour le détail quand on zoome."""
-    taux_dep = taux_departements(communes)
-    elements = [
-        {
-            "type": "Feature",
-            "geometry": contours[commune["code_insee"]],
-            "properties": {
+    elements = []
+    for index, commune in enumerate(communes.to_dict("records")):
+        code = commune["code_insee"]
+        if code in contours:
+            proprietes = {
                 "nom": commune["nom"],
                 "departement": commune["departement"],
                 "pop_1911": separer_milliers(commune["pop_1911"]),
                 "morts": separer_milliers(commune["morts"]),
                 "taux": f"{commune['taux']:.1f}",
-                "taux_departement": f"{taux_dep[commune['departement']]:.1f}",
-                "couleur": couleur(taux_dep[commune["departement"]]),
                 "couleur_commune": couleur(commune["taux"]),
-            },
-        }
-        for commune in communes.to_dict("records")
-        if commune["code_insee"] in contours
-    ]
+            }
+            if index == 0:
+                proprietes["taux_departement"] = ""
+            elements.append(
+                {
+                    "type": "Feature",
+                    "geometry": contours[code],
+                    "properties": proprietes,
+                }
+            )
     return {"type": "FeatureCollection", "features": elements}
 
 
@@ -136,7 +149,10 @@ def creer_carte(
     geojson = creer_contours(communes, contours)
     # Sans commune, folium refuse une infobulle sur des champs absents
     if geojson["features"]:
-        communes_dessinees = ajouter_communes(carte, geojson)
+        departements = dictionnaire_departements(communes)
+        communes_dessinees = ajouter_communes(
+            carte, geojson, departements
+        )
         if morts_du_mois is not None and not morts_du_mois.empty:
             AnimationMensuelle(
                 carte, communes_dessinees, morts_du_mois
@@ -166,16 +182,34 @@ class CouleursSelonZoom(MacroElement):
         (function () {
             var carte = {{ this.carte.get_name() }};
             var communes = {{ this.communes.get_name() }};
-            var styleDepartement = communes.options.style;
-            communes.options.style = function (commune) {
-                var style = Object.assign({}, styleDepartement(commune));
-                if (carte.getZoom() >= {{ this.zoom }}) {
-                    // Un fin liseré blanc détache chaque commune
-                    style.fillColor = commune.properties.couleur_commune;
-                    style.color = "#ffffff";
-                    style.weight = 0.6;
+            var departements = {{ this.donnees.departements|tojson }};
+
+            // Renseigne le taux du département pour l'infobulle au survol
+            communes.eachLayer(function (layer) {
+                var dep = layer.feature.properties.departement;
+                if (departements[dep]) {
+                    layer.feature.properties.taux_departement =
+                        departements[dep].taux;
                 }
-                return style;
+            });
+
+            communes.options.style = function (commune) {
+                var dep = commune.properties.departement;
+                var infoDep = departements[dep] || { couleur: "#ffffff" };
+                if (carte.getZoom() >= {{ this.donnees.zoom }}) {
+                    return {
+                        fillColor: commune.properties.couleur_commune,
+                        fillOpacity: 0.85,
+                        color: "#ffffff",
+                        weight: 0.6
+                    };
+                }
+                return {
+                    fillColor: infoDep.couleur,
+                    fillOpacity: 0.85,
+                    color: infoDep.couleur,
+                    weight: 0.5
+                };
             };
             carte.on("zoomend", function () {
                 communes.setStyle(communes.options.style);
@@ -186,23 +220,33 @@ class CouleursSelonZoom(MacroElement):
         """
     )
 
-    def __init__(self, carte: folium.Map, communes: folium.GeoJson) -> None:
+    def __init__(
+        self,
+        carte: folium.Map,
+        communes: folium.GeoJson,
+        departements: dict[str, dict[str, str]],
+    ) -> None:
         super().__init__()
         self.carte = carte
         self.communes = communes
-        self.zoom = ZOOM_DETAIL
+        self.donnees = {
+            "zoom": ZOOM_DETAIL,
+            "departements": departements,
+        }
 
 
-def ajouter_communes(carte: folium.Map, geojson: dict) -> folium.GeoJson:
+def ajouter_communes(
+    carte: folium.Map,
+    geojson: dict,
+    departements: dict[str, dict[str, str]],
+) -> folium.GeoJson:
     """Ajoute les contours colorés et leur infobulle à la carte."""
     communes = folium.GeoJson(
         geojson,
         # Bordure de la couleur de la commune : de loin, des milliers de traits
         # entre communes délaveraient les couleurs des départements
-        style_function=lambda commune: {
-            "fillColor": commune["properties"]["couleur"],
+        style_function=lambda _: {
             "fillOpacity": 0.85,
-            "color": commune["properties"]["couleur"],
             "weight": 0.5,
         },
         highlight_function=lambda _: {"color": "#1c2431", "weight": 2.5},
@@ -227,7 +271,7 @@ def ajouter_communes(carte: folium.Map, geojson: dict) -> folium.GeoJson:
         ),
     )
     communes.add_to(carte)
-    CouleursSelonZoom(carte, communes).add_to(carte)
+    CouleursSelonZoom(carte, communes, departements).add_to(carte)
     return communes
 
 

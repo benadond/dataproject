@@ -1,5 +1,6 @@
 """Page Comparaison : filtres, résumé, carte folium et graphiques."""
 
+from functools import lru_cache
 from typing import Any
 
 import pandas as pd
@@ -230,6 +231,40 @@ def enregistrer_callbacks(
     """
     toutes_les_tranches = list(config.TRANCHES_POPULATION)
 
+    @lru_cache(maxsize=32)
+    def generer_carte_html(
+        deps_tuple: tuple[str, ...],
+        tranches_tuple: tuple[str, ...],
+        exclure: bool,
+    ) -> str:
+        """Génère le rendu HTML de la carte folium avec mise en cache.
+
+        Args:
+            deps_tuple (tuple[str, ...]): Départements sélectionnés triés.
+            tranches_tuple (tuple[str, ...]): Tranches de population triées.
+            exclure (bool): Vrai pour exclure l'Alsace-Moselle.
+
+        Returns:
+            str: Code HTML complet de la carte folium.
+        """
+        deps = list(deps_tuple)
+        trchs = list(tranches_tuple)
+        sel = filtrer_communes(communes, deps, trchs, exclure)
+        mrts = filtrer_morts(soldats, sel)
+        return (
+            creer_carte(
+                sel,
+                contours,
+                recentrer=bool(deps),
+                morts_du_mois=morts_par_mois(mrts, sel),
+            )
+            .get_root()
+            .render()
+        )
+
+    # Pré-chauffe le cache au démarrage sur les filtres par défaut
+    generer_carte_html((), tuple(sorted(toutes_les_tranches)), True)
+
     @app.callback(
         [
             Output(component_id=ID_RESUME, component_property="children"),
@@ -289,15 +324,10 @@ def enregistrer_callbacks(
             communes, [], toutes_les_tranches, exclure_annexees
         )
         taux_nat = taux_global(france)
-        carte_html = (
-            creer_carte(
-                selection,
-                contours,
-                recentrer=bool(departements),
-                morts_du_mois=morts_par_mois(morts, selection),
-            )
-            .get_root()
-            .render()
+        carte_html = generer_carte_html(
+            tuple(sorted(departements)),
+            tuple(sorted(tranches)),
+            exclure_annexees,
         )
         obs_carte = interpreter_carte(selection, taux_nat, departements)
         obs_hist = interpreter_histogramme(selection, taux_nat)

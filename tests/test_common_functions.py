@@ -10,6 +10,8 @@ from src.utils.common_functions import (
     liste_des_mois,
     morts_par_annee,
     morts_par_mois,
+    simplifier_anneau,
+    simplifier_coordonnees,
     taux_global,
     taux_par_tranche,
 )
@@ -142,3 +144,47 @@ def test_morts_par_mois(
     assert manche.loc["1915-04", "morts"] == 0
     # Le soldat sans date et celui né hors des communes ne comptent pas
     assert tableau["morts"].sum() == 4
+
+
+def test_simplifier_anneau() -> None:
+    """Arrondit à 3 décimales et supprime les doublons consécutifs."""
+    anneau = [
+        [2.123456, 48.123456],
+        [2.123456, 48.123456],  # doublon consécutif
+        [2.200000, 48.200000],
+        [2.300000, 48.300000],
+        [2.123456, 48.123456],  # fermeture
+    ]
+    simplifie = simplifier_anneau(anneau)
+    assert simplifie == [
+        [2.123, 48.123],
+        [2.2, 48.2],
+        [2.3, 48.3],
+        [2.123, 48.123],
+    ]
+
+
+def test_simplifier_coordonnees() -> None:
+    """Simplifie les types Point, Polygon et MultiPolygon."""
+    point = {"type": "Point", "coordinates": [2.123456, 48.123456]}
+    assert simplifier_coordonnees(point)["coordinates"] == [2.123, 48.123]
+
+    poly = {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [1.0001, 2.0001],
+                [1.0001, 2.0001],
+                [2.0, 3.0],
+                [3.0, 4.0],
+                [1.0001, 2.0001],
+            ]
+        ],
+    }
+    res_poly = simplifier_coordonnees(poly)
+    assert res_poly["coordinates"][0] == [
+        [1.0, 2.0],
+        [2.0, 3.0],
+        [3.0, 4.0],
+        [1.0, 2.0],
+    ]
