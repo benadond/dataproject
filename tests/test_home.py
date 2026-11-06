@@ -5,7 +5,10 @@ from typing import Any
 import pandas as pd
 from dash import dcc
 
+import config
+from src.pages.comparaison.layout import resumer
 from src.pages.home import creer_chiffres_cles, creer_page
+from src.utils.common_functions import filtrer_communes, taux_global
 
 
 def texte(composant: Any) -> str:
@@ -61,3 +64,24 @@ def test_page_accueil_liens(communes: pd.DataFrame) -> None:
     cibles = liens_page(page)
     assert "/comparaison" in cibles
     assert "/about" in cibles
+
+
+def test_accueil_identique_resume_comparaison(
+    communes: pd.DataFrame,
+) -> None:
+    """Les 3 chiffres de l'accueil sont identiques au résumé par défaut."""
+    toutes = list(config.TRANCHES_POPULATION)
+    france = filtrer_communes(communes, [], toutes, True)
+    texte_accueil = texte(creer_chiffres_cles(communes))
+    texte_resume = texte(resumer(france))
+
+    nb_communes = str(len(france))
+    morts = f"{int(france['morts'].sum()):,}".replace(",", " ")
+    taux = f"{taux_global(france):.1f}".replace(".", ",")
+
+    assert nb_communes in texte_accueil
+    assert nb_communes in texte_resume
+    assert morts in texte_accueil
+    assert morts in texte_resume
+    assert taux in texte_accueil
+    assert taux in texte_resume

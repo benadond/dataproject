@@ -10,9 +10,12 @@ from src.utils.common_functions import (
 )
 
 TEXTE_CARTE_FIXE = (
-    "Les départements ruraux de l'Ouest et du Massif central ont les taux "
-    "les plus forts ; Paris, Lyon, Marseille, Bordeaux et le Nord "
-    "industriel les plus faibles."
+    "Les taux les plus forts sont dans les départements ruraux de l'Ouest "
+    "(Mayenne, Vendée, Côtes-d'Armor) et du Massif central et de ses "
+    "bordures (Lozère, Ardèche) ; les plus faibles dans les départements "
+    "les plus urbains : banlieue parisienne (92, 93, 94), Provence et Côte "
+    "d'Azur (13, 83, 06), Rhône, Paris. Le nuage « Ruralité et tribut » "
+    "montre que c'est d'abord une question de ruralité."
 )
 
 TEXTE_HISTOGRAMME_FIXE = (
@@ -189,10 +192,12 @@ def interpreter_barres_tranches(communes: pd.DataFrame) -> str:
     tranches = taux_par_tranche(communes)
     t_petite = float(tranches.iloc[0]["taux"])
     t_grande = float(tranches.iloc[-1]["taux"])
+    libelle_petite = str(tranches.iloc[0]["tranche"])
+    libelle_grande = str(tranches.iloc[-1]["tranche"])
     ecart = abs(t_petite - t_grande)
     return (
-        f"Écart entre la plus petite tranche ({formater_taux(t_petite)}) "
-        f"et la plus grande ({formater_taux(t_grande)}) : "
+        f"Écart entre « {libelle_petite} » ({formater_taux(t_petite)}) "
+        f"et « {libelle_grande} » ({formater_taux(t_grande)}) : "
         f"{formater_taux(ecart)} points."
     )
 

@@ -59,6 +59,21 @@ def test_interpreter_carte_departement(communes: pd.DataFrame) -> None:
     assert "1,8 de moins que la moyenne nationale." in phrase_inf
 
 
+def test_interpreter_carte_reference_manche() -> None:
+    """Manche (36,5) comparée à la moyenne nationale (30,3) : +6,1 de plus."""
+    df_manche = pd.DataFrame(
+        {
+            "departement": ["50"],
+            "morts": [17_368],
+            "pop_1911": [476_280],
+            "taux": [36.5],
+        }
+    )
+    phrase = interpreter_carte(df_manche, 30.319, ["50"])
+    assert "36,5 morts pour 1 000 habitants" in phrase
+    assert "6,1 de plus que la moyenne nationale." in phrase
+
+
 def test_interpreter_carte_vide(communes: pd.DataFrame) -> None:
     """Une sélection vide renvoie un message sans lever d'exception."""
     vide = communes.iloc[0:0]
@@ -86,7 +101,8 @@ def test_interpreter_histogramme_vide(communes: pd.DataFrame) -> None:
 def test_interpreter_barres_tranches(communes: pd.DataFrame) -> None:
     """L'écart entre la plus petite et la plus grande tranche est affiché."""
     phrase = interpreter_barres_tranches(communes)
-    assert phrase.startswith("Écart entre la plus petite tranche")
+    assert phrase.startswith("Écart entre « Moins de 500 hab. »")
+    assert "« Plus de 10 000 hab. »" in phrase
     assert "points." in phrase
 
 

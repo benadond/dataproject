@@ -124,7 +124,7 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
     assert list(annees.data[0].y) == [1, 2, 0, 0, 0, 0]
     assert "Taux les plus élevés" in obs_carte
     assert "Médiane de la sélection" in obs_hist
-    assert "Écart entre la plus petite tranche" in obs_barres
+    assert "Écart entre « Moins de 500 hab. »" in obs_barres
     assert "Année la plus meurtrière" in obs_annees
 
 
@@ -186,5 +186,5 @@ def test_mettre_a_jour_aucune_tranche(
     assert sum(annees.data[0].y) == 0
     assert obs_carte == "Aucune commune sélectionnée."
     assert obs_hist == "Aucune commune sélectionnée."
-    assert "Écart entre la plus petite tranche" in obs_barres
+    assert "Écart entre « Moins de 500 hab. »" in obs_barres
     assert obs_annees == "Aucun soldat dans la sélection."
