@@ -4,7 +4,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from dash import html
+from dash import dcc, html
 
 from src.utils.common_functions import (
     morts_par_annee,
@@ -511,3 +511,44 @@ def interpreter_morts_par_annee(soldats: pd.DataFrame) -> list[Any] | str:
     elements.extend(_cadence_mensuelle(table))
     elements.extend(_age_median_soldats(soldats))
     return elements
+
+
+def creer_resume_executif() -> html.Div:
+    """Crée le bloc de synthèse transversale « En résumé » en bas de page.
+
+    Returns:
+        html.Div: Conteneur stylisé présentant la synthèse des 5 graphiques.
+    """
+    return html.Div(
+        [
+            html.H3("En résumé"),
+            html.P(
+                [
+                    (
+                        "Le tribut humain de la Grande Guerre est colossal "
+                        "mais profondément inégal selon les territoires. La "
+                        "part de population rurale constitue le facteur "
+                        "explicatif dominant : l'infanterie de première ligne "
+                        "a massivement puisé dans la paysannerie, alors que "
+                        "les ouvriers qualifiés des grands centres urbains "
+                        "étaient fréquemment maintenus à l'arrière pour "
+                        "l'effort de guerre. L'hécatombe s'est concentrée dès "
+                        "l'ouverture du conflit : 1914 et 1915 comptent la "
+                        "majorité des pertes, prouvant que la violence "
+                        "extrême s'est imposée dès les premières semaines de "
+                        "combat. L'effet de loupe sur les petites communes "
+                        "révèle la vulnérabilité démographique aiguë des "
+                        "campagnes, où la perte de quelques soldats a "
+                        "durablement déstabilisé le tissu villageois. Pour "
+                        "approfondir la démarche, les sources et les biais "
+                        "méthodologiques (commune de naissance vs résidence "
+                        "en 1911), consultez la page "
+                    ),
+                    dcc.Link("À propos", href="/about"),
+                    ".",
+                ]
+            ),
+        ],
+        id="en-resume",
+        className="en-resume",
+    )

@@ -7,6 +7,7 @@ import pandas as pd
 from src.pages.comparaison.interpretations import (
     chiffre,
     creer_observation,
+    creer_resume_executif,
     formater_taux,
     interpreter_barres_tranches,
     interpreter_carte,
@@ -28,7 +29,7 @@ def texte(composant: Any) -> str:
         elif isinstance(noeud, list):
             pile = list(noeud) + pile
         elif hasattr(noeud, "children"):
-            pile.insert(0, getattr(noeud, "children"))
+            pile.insert(0, noeud.children)
     return "".join(morceaux)
 
 
@@ -205,3 +206,17 @@ def test_interpreter_ruralite_vide(communes: pd.DataFrame) -> None:
     """Une table vide renvoie un texte gracieux sans division par zéro."""
     vide = communes.iloc[0:0]
     assert interpreter_ruralite(vide) == "Aucune commune sélectionnée."
+
+
+def test_creer_resume_executif() -> None:
+    """Le résumé exécutif contient les 5 points clés et le lien À propos."""
+    bloc = creer_resume_executif()
+    assert getattr(bloc, "id", None) == "en-resume"
+    assert getattr(bloc, "className", None) == "en-resume"
+    contenu_txt = texte(bloc)
+    assert "En résumé" in contenu_txt
+    assert "inégal selon les territoires" in contenu_txt
+    assert "facteur explicatif dominant" in contenu_txt
+    assert "1914 et 1915" in contenu_txt
+    assert "vulnérabilité démographique" in contenu_txt
+    assert "À propos" in contenu_txt

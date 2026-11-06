@@ -71,6 +71,7 @@ def test_creer_page(communes: pd.DataFrame) -> None:
         "obs-ruralite",
         "morts-par-annee",
         "obs-annees",
+        "en-resume",
     ]
 
 

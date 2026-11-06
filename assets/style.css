@@ -266,6 +266,34 @@ span.chiffre-cle {
   color: var(--garance);
 }
 
+.en-resume {
+  background: var(--fond-carte, #f4f5f2);
+  border-left: 4px solid var(--garance, #a3201d);
+  padding: 24px 28px;
+  margin-top: 48px;
+  border-radius: 0 4px 4px 0;
+}
+
+.en-resume h3 {
+  margin: 0 0 12px;
+  font-family: var(--titres);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--encre, #1c2431);
+}
+
+.en-resume p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--encre, #1c2431);
+}
+
+.en-resume a {
+  color: var(--garance, #a3201d);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 /* Page introuvable */
 
 .page-introuvable .bloc p {
