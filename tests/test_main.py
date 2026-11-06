@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
 from dash import Dash
 
 from main import creer_app
@@ -63,3 +64,47 @@ def test_colonnes_table(tmp_path: Path) -> None:
     enregistrer_tables({"cleaned": table}, url)
     assert colonnes_table("cleaned", url) == ["code_insee", "mois_deces"]
     assert not colonnes_table("absente", url)
+
+
+@pytest.mark.parametrize(
+    "cas",
+    [
+        ("/", "/", "Comment on a mesuré"),
+        ("/comparaison", "/comparaison", "Le tribut de chaque département"),
+        ("/about", "/about", "Ce que mesure le dashboard"),
+        ("/adresse-inconnue", "", "Page introuvable"),
+    ],
+)
+def test_routage(
+    communes: pd.DataFrame,
+    soldats: pd.DataFrame,
+    contours: dict[str, dict],
+    cas: tuple[str, str, str],
+) -> None:
+    """Le routage affiche la bonne page ou l'erreur 404 selon l'URL."""
+    adresse, lien_attendu, texte_attendu = cas
+    app = creer_app(communes, soldats, contours)
+    callback_routage = next(
+        cb["callback"].__wrapped__
+        for cle, cb in app.callback_map.items()
+        if "navbar" in cle
+    )
+    navbar, page = callback_routage(adresse)
+    liens_actifs = [
+        lien.href
+        for lien in navbar.children[1].children
+        if "lien-actif" in lien.className
+    ]
+    if lien_attendu:
+        assert liens_actifs == [lien_attendu]
+    else:
+        assert not liens_actifs
+
+    def texte_composant(composant: object) -> str:
+        if isinstance(composant, str):
+            return composant
+        if isinstance(composant, list):
+            return "".join(texte_composant(c) for c in composant)
+        return texte_composant(getattr(composant, "children", ""))
+
+    assert texte_attendu in texte_composant(page)

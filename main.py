@@ -14,10 +14,15 @@ from dash.dependencies import Input, Output
 
 import config
 from src.components.footer import creer_footer
-from src.components.header import creer_header
 from src.components.navbar import creer_navbar
 from src.pages.about import creer_page_about
-from src.pages.home import creer_page, enregistrer_callbacks
+from src.pages.comparaison.layout import (
+    creer_page as creer_page_comparaison,
+)
+from src.pages.comparaison.layout import (
+    enregistrer_callbacks as enregistrer_callbacks_comparaison,
+)
+from src.pages.home import creer_page
 from src.utils.clean_data import clean_data
 from src.utils.common_functions import (
     colonnes_table,
@@ -134,16 +139,16 @@ def creer_app(
             list[html.Nav | html.Div | html.Main]: Barre de navigation et
                 contenu de la page.
         """
-        # Le header principal est réservé à l'accueil
+        # Le header principal est inclus dans la page d'accueil
         if adresse == "/":
             return [
                 creer_navbar("/"),
-                html.Div([creer_header(), creer_page(communes)]),
+                creer_page(communes),
             ]
         if adresse == "/comparaison":
             return [
                 creer_navbar("/comparaison"),
-                creer_page(communes),
+                creer_page_comparaison(communes),
             ]
         if adresse == "/about":
             return [
@@ -161,7 +166,7 @@ def creer_app(
             ]
         return [creer_navbar(""), creer_page_introuvable()]
 
-    enregistrer_callbacks(app, communes, soldats, contours)
+    enregistrer_callbacks_comparaison(app, communes, soldats, contours)
     return app
 
 

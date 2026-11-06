@@ -163,6 +163,38 @@ a:hover { color: var(--garance); }
 .resume strong { font-weight: 600; white-space: nowrap; }
 .resume strong.taux { color: var(--garance); }
 
+/* Chiffres clés de l'accueil */
+
+.chiffres-cles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  margin: 24px 0 32px;
+}
+
+.chiffre-cle {
+  border-top: 2px solid var(--filet);
+  padding-top: 16px;
+}
+
+.chiffre-cle .valeur {
+  font-family: var(--titres);
+  font-size: clamp(28px, 3.5vw, 40px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.chiffre-cle .valeur.taux {
+  color: var(--garance);
+}
+
+.chiffre-cle .libelle {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--gris);
+  max-width: 28ch;
+}
+
 .bloc {
   margin-top: 48px;
   padding-top: 24px;
@@ -237,6 +269,10 @@ a:hover { color: var(--garance); }
   .filtres > label + * { grid-row: auto; margin-bottom: 16px; }
   .filtres .note { grid-column: auto; grid-row: auto; margin-top: -8px; }
   .contenu { padding: 0 16px; }
+  .chiffres-cles {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
   .bloc { margin-top: 36px; }
   .carte { height: 460px; }
   .graphique { height: 360px; }
