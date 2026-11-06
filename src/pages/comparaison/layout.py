@@ -20,16 +20,19 @@ from src.components.filtres import (
 )
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
+from src.components.ruralite import creer_ruralite
 from src.pages.comparaison.interpretations import (
     TEXTE_ANNEES_FIXE,
     TEXTE_BARRES_FIXE,
     TEXTE_CARTE_FIXE,
     TEXTE_HISTOGRAMME_FIXE,
+    TEXTE_RURALITE_FIXE,
     creer_observation,
     interpreter_barres_tranches,
     interpreter_carte,
     interpreter_histogramme,
     interpreter_morts_par_annee,
+    interpreter_ruralite,
 )
 from src.utils.common_functions import (
     filtrer_communes,
@@ -42,10 +45,12 @@ ID_RESUME = "resume"
 ID_CARTE = "carte"
 ID_HISTOGRAMME = "histogramme"
 ID_BARRES_TRANCHES = "barres-tranches"
+ID_RURALITE = "ruralite"
 ID_MORTS_PAR_ANNEE = "morts-par-annee"
 ID_OBS_CARTE = "obs-carte"
 ID_OBS_HISTOGRAMME = "obs-histogramme"
 ID_OBS_BARRES = "obs-barres"
+ID_OBS_RURALITE = "obs-ruralite"
 ID_OBS_ANNEES = "obs-annees"
 # Sans barre d'outils Plotly : le survol suffit et la page reste sobre
 CONFIG_GRAPHIQUE = dcc.Graph.Config(displayModeBar=False, responsive=True)
@@ -195,6 +200,16 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
                         ),
                     ),
                     creer_panneau(
+                        "Ruralité et tribut, département par département",
+                        "Chaque point représente un département selon sa part "
+                        "de population rurale et son taux de mortalité.",
+                        creer_graphique(ID_RURALITE),
+                        observation=creer_observation(
+                            TEXTE_RURALITE_FIXE,
+                            ID_OBS_RURALITE,
+                        ),
+                    ),
+                    creer_panneau(
                         "Année après année",
                         "Les soldats nés dans les communes retenues, selon "
                         "l'année de leur mort.",
@@ -274,6 +289,7 @@ def enregistrer_callbacks(
                 component_id=ID_BARRES_TRANCHES,
                 component_property="figure",
             ),
+            Output(component_id=ID_RURALITE, component_property="figure"),
             Output(
                 component_id=ID_MORTS_PAR_ANNEE,
                 component_property="figure",
@@ -284,6 +300,10 @@ def enregistrer_callbacks(
                 component_property="children",
             ),
             Output(component_id=ID_OBS_BARRES, component_property="children"),
+            Output(
+                component_id=ID_OBS_RURALITE,
+                component_property="children",
+            ),
             Output(component_id=ID_OBS_ANNEES, component_property="children"),
         ],
         [
@@ -297,7 +317,7 @@ def enregistrer_callbacks(
         tranches: list[str],
         annexees: list[str],
     ) -> list[Any]:
-        """Met à jour le résumé et les quatre graphiques selon les filtres.
+        """Met à jour le résumé et les graphiques selon les filtres.
 
         Args:
             departements (list[str] | None): Liste des départements choisis.
@@ -332,15 +352,18 @@ def enregistrer_callbacks(
         obs_carte = interpreter_carte(selection, taux_nat, departements)
         obs_hist = interpreter_histogramme(selection, taux_nat)
         obs_barres = interpreter_barres_tranches(toutes_tailles)
+        obs_ruralite = interpreter_ruralite(toutes_tailles)
         obs_annees = interpreter_morts_par_annee(morts)
         return [
             resumer(selection),
             carte_html,
             creer_histogramme(selection, taux_nat),
             creer_barres_tranches(toutes_tailles),
+            creer_ruralite(toutes_tailles),
             creer_morts_par_annee(morts),
             obs_carte,
             obs_hist,
             obs_barres,
+            obs_ruralite,
             obs_annees,
         ]

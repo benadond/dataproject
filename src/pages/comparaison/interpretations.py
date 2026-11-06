@@ -5,6 +5,7 @@ from dash import html
 
 from src.utils.common_functions import (
     morts_par_annee,
+    ruralite_par_departement,
     taux_global,
     taux_par_tranche,
 )
@@ -34,6 +35,17 @@ TEXTE_BARRES_FIXE = (
     "alors que la population de 1911 compte les résidents (avec l'exode "
     "rural, un homme né au village et installé en ville est compté au "
     "village). L'écart réel est donc plus faible que l'écart affiché."
+)
+
+TEXTE_RURALITE_FIXE = (
+    "Une corrélation positive nette (r ≈ +0,65) lie la ruralité d'un "
+    "département à son tribut. Les départements les plus ruraux (Lozère, "
+    "Creuse, Mayenne) dépassent souvent 35 à 40 morts pour 1 000 habitants, "
+    "contre moins de 20 dans les plus urbanisés (Seine, Rhône, "
+    "Bouches-du-Rhône). Cette fracture découle du rôle de l'infanterie, arme "
+    "la plus exposée et massivement recrutée dans la paysannerie, alors que "
+    "les ouvriers urbains qualifiés étaient souvent affectés spéciaux dans "
+    "les usines d'armement ou les mines à l'arrière."
 )
 
 TEXTE_ANNEES_FIXE = (
@@ -234,4 +246,45 @@ def interpreter_morts_par_annee(soldats: pd.DataFrame) -> str:
         f"Année la plus meurtrière : {annee} avec "
         f"{separer_milliers(morts_annee)} morts ({formater_taux(part)} % "
         f"du total). {separer_milliers(sans_date)} soldats sans année connue."
+    )
+
+
+def interpreter_ruralite(communes: pd.DataFrame) -> str:
+    """Rédige l'observation dynamique du lien entre ruralité et tribut.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées (toutes tailles).
+
+    Returns:
+        str: Corrélation et comparaison des départements extrêmes.
+    """
+    if communes.empty:
+        return "Aucune commune sélectionnée."
+
+    donnees = ruralite_par_departement(communes)
+    if donnees.empty:
+        return "Aucune donnée disponible."
+
+    if len(donnees) == 1:
+        dep = donnees.iloc[0]
+        return (
+            f"Département {dep['departement']} : "
+            f"{formater_taux(dep['part_rurale'])} % de population rurale et "
+            f"{formater_taux(dep['taux'])} morts pour 1 000 habitants."
+        )
+
+    corr = float(donnees["part_rurale"].corr(donnees["taux"]))
+    corr_str = f"{corr:+.2f}".replace(".", ",")
+
+    plus_rural = donnees.sort_values("part_rurale", ascending=False).iloc[0]
+    moins_rural = donnees.sort_values("part_rurale", ascending=True).iloc[0]
+
+    return (
+        f"Coefficient de corrélation : r = {corr_str}. "
+        f"Département le plus rural : {plus_rural['departement']} "
+        f"({formater_taux(plus_rural['part_rurale'])} % rural, "
+        f"taux {formater_taux(plus_rural['taux'])}). "
+        f"Le moins rural : {moins_rural['departement']} "
+        f"({formater_taux(moins_rural['part_rurale'])} % rural, "
+        f"taux {formater_taux(moins_rural['taux'])})."
     )

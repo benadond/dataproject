@@ -9,6 +9,7 @@ from src.pages.comparaison.interpretations import (
     interpreter_carte,
     interpreter_histogramme,
     interpreter_morts_par_annee,
+    interpreter_ruralite,
     separer_milliers,
 )
 
@@ -138,3 +139,25 @@ def test_interpreter_morts_par_annee_sans_dates(
     sans_dates["deces_jour_mois_annee"] = ""
     phrase = interpreter_morts_par_annee(sans_dates)
     assert "Aucune année de décès connue pour les" in phrase
+
+
+def test_interpreter_ruralite(communes: pd.DataFrame) -> None:
+    """La corrélation et les deux départements extrêmes sont cités."""
+    phrase = interpreter_ruralite(communes)
+    assert phrase.startswith("Coefficient de corrélation : r =")
+    assert "Département le plus rural :" in phrase
+    assert "Le moins rural :" in phrase
+
+
+def test_interpreter_ruralite_un_dep(communes: pd.DataFrame) -> None:
+    """Avec un seul département, son taux et sa part rurale sont donnés."""
+    manche = communes[communes["departement"] == "50"]
+    phrase = interpreter_ruralite(manche)
+    assert phrase.startswith("Département 50 :")
+    assert "de population rurale" in phrase
+
+
+def test_interpreter_ruralite_vide(communes: pd.DataFrame) -> None:
+    """Une table vide renvoie un texte gracieux sans division par zéro."""
+    vide = communes.iloc[0:0]
+    assert interpreter_ruralite(vide) == "Aucune commune sélectionnée."

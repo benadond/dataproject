@@ -10,6 +10,7 @@ from src.utils.common_functions import (
     liste_des_mois,
     morts_par_annee,
     morts_par_mois,
+    ruralite_par_departement,
     simplifier_anneau,
     simplifier_coordonnees,
     taux_global,
@@ -188,3 +189,25 @@ def test_simplifier_coordonnees() -> None:
         [3.0, 4.0],
         [1.0, 2.0],
     ]
+
+
+def test_ruralite_par_departement(communes: pd.DataFrame) -> None:
+    """Calcule la part rurale (< 2 000 hab.) et le taux par département."""
+    resultat = ruralite_par_departement(communes).set_index("departement")
+    # L'Abergement (01) compte 400 hab. < 2 000 : 100 % rural
+    assert resultat.loc["1", "pop_rurale"] == 400
+    assert resultat.loc["1", "part_rurale"] == pytest.approx(100.0)
+    assert resultat.loc["1", "taux"] == pytest.approx(50.0)
+    # Cherbourg (50) compte 47 924 hab. >= 2 000 : 0 % rural
+    assert resultat.loc["50", "pop_rurale"] == 0
+    assert resultat.loc["50", "part_rurale"] == pytest.approx(0.0)
+    assert resultat.loc["50", "taux"] == pytest.approx(28.17, abs=0.01)
+
+
+def test_ruralite_par_departement_vide(communes: pd.DataFrame) -> None:
+    """Une sélection vide renvoie les colonnes de ruralité attendues."""
+    vide = communes.iloc[0:0]
+    resultat = ruralite_par_departement(vide)
+    assert resultat.empty
+    assert len(resultat.columns) == 6
+    assert {"part_rurale", "taux", "pop_rurale"}.issubset(resultat.columns)

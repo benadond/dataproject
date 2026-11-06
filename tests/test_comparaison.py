@@ -67,6 +67,8 @@ def test_creer_page(communes: pd.DataFrame) -> None:
         "obs-histogramme",
         "barres-tranches",
         "obs-barres",
+        "ruralite",
+        "obs-ruralite",
         "morts-par-annee",
         "obs-annees",
     ]
@@ -107,12 +109,11 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
         carte,
         histogramme,
         barres,
+        ruralite,
         annees,
-        obs_carte,
-        obs_hist,
-        obs_barres,
-        obs_annees,
+        *observations,
     ) = mettre_a_jour(None, TOUTES, EXCLURE)
+    obs_carte, obs_hist, obs_barres, obs_ruralite, obs_annees = observations
     assert texte(resume).startswith("Dans les 3 communes retenues, 71 370")
     assert "Paris" in carte
     assert "Strasbourg" not in carte
@@ -120,11 +121,14 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
     # 71 370 morts pour 2 936 434 habitants
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
     assert len(barres.data[0].x) == 4
+    # Nuage ruralité : 3 départements (75, 50, 01)
+    assert len(ruralite.data[0].x) == 3
     # Paris en 1914, Cherbourg deux fois en 1915 ; L'Abergement sans année
     assert list(annees.data[0].y) == [1, 2, 0, 0, 0, 0]
     assert "Taux les plus élevés" in obs_carte
     assert "Médiane de la sélection" in obs_hist
     assert "Écart entre « Moins de 500 hab. »" in obs_barres
+    assert "Coefficient de corrélation" in obs_ruralite
     assert "Année la plus meurtrière" in obs_annees
 
 
@@ -135,10 +139,13 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
         resume,
         carte,
         histogramme,
-        _,
+        *_,
         annees,
         obs_carte,
-        *_,
+        _,
+        _,
+        obs_ruralite,
+        _,
     ) = mettre_a_jour(["50"], TOUTES, EXCLURE)
     assert texte(resume).startswith("Dans les 1 communes retenues, 1 350")
     assert "center: [49.64, -1.62]" in carte
@@ -146,6 +153,7 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
     assert list(annees.data[0].y) == [0, 2, 0, 0, 0, 0]
     assert "morts pour 1 000 habitants" in obs_carte
+    assert "Département 50" in obs_ruralite
 
 
 def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
@@ -155,6 +163,7 @@ def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
         carte,
         _,
         barres,
+        ruralite,
         annees,
         *_,
     ) = mettre_a_jour(None, ["Moins de 500 hab."], EXCLURE)
@@ -162,6 +171,8 @@ def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
     assert "Abergement" in carte
     assert "Paris" not in carte
     assert (barres.data[0].y > 0).sum() == 2
+    # La ruralité compare toutes les tailles du territoire
+    assert len(ruralite.data[0].x) == 3
     # Le seul soldat de L'Abergement n'a pas d'année de décès
     assert list(annees.data[0].y) == [0, 0, 0, 0, 0, 0]
 
@@ -175,16 +186,16 @@ def test_mettre_a_jour_aucune_tranche(
         carte,
         _,
         _,
+        _,
         annees,
-        obs_carte,
-        obs_hist,
-        obs_barres,
-        obs_annees,
+        *obs_vides,
     ) = mettre_a_jour(None, [], EXCLURE)
+    obs_carte, obs_hist, obs_barres, obs_ruralite, obs_annees = obs_vides
     assert texte(resume).startswith("Dans les 0 communes retenues, 0 ")
     assert "Paris" not in carte
     assert sum(annees.data[0].y) == 0
     assert obs_carte == "Aucune commune sélectionnée."
     assert obs_hist == "Aucune commune sélectionnée."
     assert "Écart entre « Moins de 500 hab. »" in obs_barres
+    assert obs_ruralite != ""
     assert obs_annees == "Aucun soldat dans la sélection."

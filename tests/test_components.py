@@ -24,6 +24,7 @@ from src.components.filtres import creer_filtres, libelle_departement
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
 from src.components.navbar import PAGES, creer_navbar
+from src.components.ruralite import creer_ruralite
 from src.utils.common_functions import morts_par_mois
 
 
@@ -158,8 +159,29 @@ def test_graphiques_vides(
     assert carte.options["zoom"] == ZOOM_FRANCE
     assert len(creer_histogramme(aucune).data[0].x) == 0
     assert list(creer_barres_tranches(aucune).data[0].y) == [0, 0, 0, 0]
+    assert len(creer_ruralite(aucune).data[0].x) == 0
     annees = creer_morts_par_annee(soldats.iloc[0:0])
     assert list(annees.data[0].y) == [0, 0, 0, 0, 0, 0]
+
+
+def test_creer_ruralite(communes: pd.DataFrame) -> None:
+    """Le graphique de ruralité trace les départements et une tendance."""
+    figure = creer_ruralite(communes)
+    assert len(figure.data) >= 1
+    # Trace 0 : points des départements
+    assert len(figure.data[0].x) == 4
+    assert figure.layout.xaxis.title.text == (
+        "Part en communes < 2 000 hab. (%)"
+    )
+    assert figure.layout.yaxis.title.text == "Morts pour 1 000 habitants"
+
+
+def test_creer_ruralite_vide(communes: pd.DataFrame) -> None:
+    """Une table vide génère un nuage vide sans exception."""
+    figure = creer_ruralite(communes.iloc[0:0])
+    assert len(figure.data[0].x) == 0
+    assert figure.layout.xaxis.range == (0, 100)
+    assert figure.layout.yaxis.range == (0, 60)
 
 
 def test_barres_tranches(communes: pd.DataFrame) -> None:

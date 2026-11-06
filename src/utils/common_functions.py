@@ -244,3 +244,49 @@ def morts_par_mois(
     habitants = tableau["departement"].map(population)
     tableau["taux"] = (10_000 * tableau["morts"] / habitants).fillna(0.0)
     return tableau
+
+
+def ruralite_par_departement(communes: pd.DataFrame) -> pd.DataFrame:
+    """Calcule pour chaque département la part de population rurale et le taux.
+
+    Une commune est considérée rurale si sa population en 1911 est
+    strictement inférieure à 2 000 habitants (seuil statistique de l'époque).
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées avec population
+            et morts.
+
+    Returns:
+        pd.DataFrame: Données par département avec part rurale et taux.
+    """
+    colonnes = [
+        "departement",
+        "pop_totale",
+        "pop_rurale",
+        "part_rurale",
+        "morts",
+        "taux",
+    ]
+    if communes.empty:
+        return pd.DataFrame(columns=colonnes)
+
+    totaux = communes.groupby("departement", as_index=False).agg(
+        pop_totale=("pop_1911", "sum"),
+        morts=("morts", "sum"),
+    )
+    rurales = communes[communes["pop_1911"] < 2000]
+    comptes_ruraux = (
+        rurales.groupby("departement")["pop_1911"]
+        .sum()
+        .reindex(totaux["departement"], fill_value=0)
+        .to_numpy()
+    )
+    totaux["pop_rurale"] = comptes_ruraux
+    totaux["part_rurale"] = (
+        100.0 * totaux["pop_rurale"] / totaux["pop_totale"]
+    ).fillna(0.0)
+    totaux["taux"] = (
+        1000.0 * totaux["morts"] / totaux["pop_totale"]
+    ).fillna(0.0)
+    totaux["departement"] = totaux["departement"].astype(str)
+    return totaux[colonnes]
