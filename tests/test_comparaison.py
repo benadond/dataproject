@@ -62,9 +62,13 @@ def test_creer_page(communes: pd.DataFrame) -> None:
     ] == [
         "resume",
         "carte",
+        "obs-carte",
         "histogramme",
+        "obs-histogramme",
         "barres-tranches",
+        "obs-barres",
         "morts-par-annee",
+        "obs-annees",
     ]
 
 
@@ -98,9 +102,17 @@ def fixture_mettre_a_jour(
 
 def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
     """Au départ : toute la France sauf l'Alsace-Moselle, carte centrée."""
-    resume, carte, histogramme, barres, annees = mettre_a_jour(
-        None, TOUTES, EXCLURE
-    )
+    (
+        resume,
+        carte,
+        histogramme,
+        barres,
+        annees,
+        obs_carte,
+        obs_hist,
+        obs_barres,
+        obs_annees,
+    ) = mettre_a_jour(None, TOUTES, EXCLURE)
     assert texte(resume).startswith("Dans les 3 communes retenues, 71 370")
     assert "Paris" in carte
     assert "Strasbourg" not in carte
@@ -110,26 +122,42 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
     assert len(barres.data[0].x) == 4
     # Paris en 1914, Cherbourg deux fois en 1915 ; L'Abergement sans année
     assert list(annees.data[0].y) == [1, 2, 0, 0, 0, 0]
+    assert "Taux les plus élevés" in obs_carte
+    assert "Médiane de la sélection" in obs_hist
+    assert "Écart entre la plus petite tranche" in obs_barres
+    assert "Année la plus meurtrière" in obs_annees
 
 
 def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
     """Un département : tout se restreint à lui et la carte se recentre,
     mais la ligne de l'histogramme reste le taux de toute la France."""
-    resume, carte, histogramme, _, annees = mettre_a_jour(
-        ["50"], TOUTES, EXCLURE
-    )
+    (
+        resume,
+        carte,
+        histogramme,
+        _,
+        annees,
+        obs_carte,
+        *_,
+    ) = mettre_a_jour(["50"], TOUTES, EXCLURE)
     assert texte(resume).startswith("Dans les 1 communes retenues, 1 350")
     assert "center: [49.64, -1.62]" in carte
     assert "Paris" not in carte
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
     assert list(annees.data[0].y) == [0, 2, 0, 0, 0, 0]
+    assert "morts pour 1 000 habitants" in obs_carte
 
 
 def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
     """Le filtre de taille s'applique à tout, sauf aux barres par taille."""
-    resume, carte, _, barres, annees = mettre_a_jour(
-        None, ["Moins de 500 hab."], EXCLURE
-    )
+    (
+        resume,
+        carte,
+        _,
+        barres,
+        annees,
+        *_,
+    ) = mettre_a_jour(None, ["Moins de 500 hab."], EXCLURE)
     assert texte(resume).startswith("Dans les 1 communes retenues, 20 ")
     assert "Abergement" in carte
     assert "Paris" not in carte
@@ -142,7 +170,21 @@ def test_mettre_a_jour_aucune_tranche(
     mettre_a_jour: Callable[..., Any],
 ) -> None:
     """Aucune taille cochée : aucune commune, et rien ne plante."""
-    resume, carte, _, _, annees = mettre_a_jour(None, [], EXCLURE)
+    (
+        resume,
+        carte,
+        _,
+        _,
+        annees,
+        obs_carte,
+        obs_hist,
+        obs_barres,
+        obs_annees,
+    ) = mettre_a_jour(None, [], EXCLURE)
     assert texte(resume).startswith("Dans les 0 communes retenues, 0 ")
     assert "Paris" not in carte
     assert sum(annees.data[0].y) == 0
+    assert obs_carte == "Aucune commune sélectionnée."
+    assert obs_hist == "Aucune commune sélectionnée."
+    assert "Écart entre la plus petite tranche" in obs_barres
+    assert obs_annees == "Aucun soldat dans la sélection."
