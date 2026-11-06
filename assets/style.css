@@ -195,6 +195,14 @@ a:hover { color: var(--garance); }
   max-width: 28ch;
 }
 
+strong.chiffre-cle,
+span.chiffre-cle {
+  border-top: none;
+  padding-top: 0;
+  color: var(--garance);
+  font-weight: 700;
+}
+
 .bloc {
   margin-top: 48px;
   padding-top: 24px;

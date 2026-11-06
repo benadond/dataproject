@@ -349,7 +349,9 @@ def enregistrer_callbacks(
             tuple(sorted(tranches)),
             exclure_annexees,
         )
-        obs_carte = interpreter_carte(selection, taux_nat, departements)
+        obs_carte = interpreter_carte(
+            selection, taux_nat, departements, france
+        )
         obs_hist = interpreter_histogramme(selection, taux_nat)
         obs_barres = interpreter_barres_tranches(toutes_tailles)
         obs_ruralite = interpreter_ruralite(toutes_tailles)

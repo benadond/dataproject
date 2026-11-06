@@ -1,8 +1,11 @@
 """Tests des fonctions de rédaction des interprétations dynamiques."""
 
+from typing import Any
+
 import pandas as pd
 
 from src.pages.comparaison.interpretations import (
+    chiffre,
     creer_observation,
     formater_taux,
     interpreter_barres_tranches,
@@ -12,6 +15,21 @@ from src.pages.comparaison.interpretations import (
     interpreter_ruralite,
     separer_milliers,
 )
+
+
+def texte(composant: Any) -> str:
+    """Aplatit les éléments Dash pour tester les chaînes résultantes."""
+    pile = [composant]
+    morceaux: list[str] = []
+    while pile:
+        noeud = pile.pop(0)
+        if isinstance(noeud, str):
+            morceaux.append(noeud.replace(" ", " "))
+        elif isinstance(noeud, list):
+            pile = list(noeud) + pile
+        elif hasattr(noeud, "children"):
+            pile.insert(0, getattr(noeud, "children"))
+    return "".join(morceaux)
 
 
 def test_formater_taux() -> None:
@@ -28,6 +46,17 @@ def test_separer_milliers() -> None:
     assert separer_milliers(42) == "42"
 
 
+def test_chiffre() -> None:
+    """La balise chiffre applique la classe et le style garance."""
+    balise = chiffre("42,0")
+    assert getattr(balise, "children", None) == "42,0"
+    assert getattr(balise, "className", None) == "chiffre-cle"
+    assert getattr(balise, "style", None) == {
+        "color": "#a3201d",
+        "fontWeight": "bold",
+    }
+
+
 def test_creer_observation() -> None:
     """Le bloc d'observation contient le titre, le texte fixe et dynamique."""
     bloc = creer_observation("Texte fixe explicatif.", "obs-id", "Dynamique.")
@@ -42,22 +71,26 @@ def test_creer_observation() -> None:
 def test_interpreter_carte_france(communes: pd.DataFrame) -> None:
     """Sans filtre départemental, les 3 taux extrêmes sont cités."""
     phrase = interpreter_carte(communes, 24.3, [])
-    assert phrase.startswith("Taux les plus élevés :")
-    assert "Taux les plus faibles :" in phrase
-    assert "50 (" in phrase or "1 (" in phrase
+    phrase_txt = texte(phrase)
+    assert phrase_txt.startswith("Taux les plus élevés :")
+    assert "Taux les plus faibles :" in phrase_txt
+    assert "50 (" in phrase_txt or "1 (" in phrase_txt
 
 
 def test_interpreter_carte_departement(communes: pd.DataFrame) -> None:
     """Avec un département, le taux local est comparé au taux national."""
     # Commune de Cherbourg (50) : 1 350 morts pour 47 924 hab -> 28,2
     manche = communes[communes["departement"] == "50"]
-    phrase = interpreter_carte(manche, 24.3, ["50"])
-    assert "28,2 morts pour 1 000 habitants" in phrase
-    assert "3,9 de plus que la moyenne nationale." in phrase
+    phrase = interpreter_carte(manche, 24.3, ["50"], communes)
+    phrase_txt = texte(phrase)
+    assert "28,2 morts pour 1 000 habitants" in phrase_txt
+    assert "3,9 de plus que la moyenne nationale." in phrase_txt
+    assert "Commune la plus touchée : Cherbourg" in phrase_txt
+    assert "Ce département est classé" in phrase_txt
 
     # Cas avec un taux inférieur au taux national
     phrase_inf = interpreter_carte(manche, 30.0, ["50"])
-    assert "1,8 de moins que la moyenne nationale." in phrase_inf
+    assert "1,8 de moins que la moyenne nationale." in texte(phrase_inf)
 
 
 def test_interpreter_carte_reference_manche() -> None:
@@ -71,8 +104,9 @@ def test_interpreter_carte_reference_manche() -> None:
         }
     )
     phrase = interpreter_carte(df_manche, 30.319, ["50"])
-    assert "36,5 morts pour 1 000 habitants" in phrase
-    assert "6,1 de plus que la moyenne nationale." in phrase
+    phrase_txt = texte(phrase)
+    assert "36,5 morts pour 1 000 habitants" in phrase_txt
+    assert "6,1 de plus que la moyenne nationale." in phrase_txt
 
 
 def test_interpreter_carte_vide(communes: pd.DataFrame) -> None:
@@ -85,10 +119,12 @@ def test_interpreter_carte_vide(communes: pd.DataFrame) -> None:
 
 
 def test_interpreter_histogramme(communes: pd.DataFrame) -> None:
-    """La médiane et le pourcentage au-dessus du national sont calculés."""
+    """La médiane, moyenne pondérée et pourcentage sont calculés."""
     phrase = interpreter_histogramme(communes, 24.3)
-    assert phrase.startswith("Médiane de la sélection :")
-    assert "au-dessus du taux national" in phrase
+    phrase_txt = texte(phrase)
+    assert phrase_txt.startswith("Médiane de la sélection :")
+    assert "au-dessus du taux national" in phrase_txt
+    assert "taux moyen pondéré :" in phrase_txt
 
 
 def test_interpreter_histogramme_vide(communes: pd.DataFrame) -> None:
@@ -100,11 +136,13 @@ def test_interpreter_histogramme_vide(communes: pd.DataFrame) -> None:
 
 
 def test_interpreter_barres_tranches(communes: pd.DataFrame) -> None:
-    """L'écart entre la plus petite et la plus grande tranche est affiché."""
+    """L'écart entre tranches et le ratio rural/urbain sont calculés."""
     phrase = interpreter_barres_tranches(communes)
-    assert phrase.startswith("Écart entre « Moins de 500 hab. »")
-    assert "« Plus de 10 000 hab. »" in phrase
-    assert "points." in phrase
+    phrase_txt = texte(phrase)
+    assert phrase_txt.startswith("Écart entre « Moins de 500 hab. »")
+    assert "« Plus de 10 000 hab. »" in phrase_txt
+    assert "points." in phrase_txt
+    assert "Les villages ont un taux" in phrase_txt
 
 
 def test_interpreter_barres_tranches_vide(communes: pd.DataFrame) -> None:
@@ -114,11 +152,14 @@ def test_interpreter_barres_tranches_vide(communes: pd.DataFrame) -> None:
 
 
 def test_interpreter_morts_par_annee(soldats: pd.DataFrame) -> None:
-    """L'année record, sa proportion et les fiches sans date sont données."""
+    """L'année record, le rythme mensuel et l'âge médian sont donnés."""
     phrase = interpreter_morts_par_annee(soldats)
-    assert phrase.startswith("Année la plus meurtrière :")
-    assert "du total)" in phrase
-    assert "soldats sans année connue." in phrase
+    phrase_txt = texte(phrase)
+    assert phrase_txt.startswith("Année la plus meurtrière :")
+    assert "du total)" in phrase_txt
+    assert "soldats sans année connue." in phrase_txt
+    assert "Rythme mensuel moyen :" in phrase_txt
+    assert "Âge médian au décès :" in phrase_txt
 
 
 def test_interpreter_morts_par_annee_vide(soldats: pd.DataFrame) -> None:
@@ -138,23 +179,26 @@ def test_interpreter_morts_par_annee_sans_dates(
     sans_dates["mois_deces"] = float("nan")
     sans_dates["deces_jour_mois_annee"] = ""
     phrase = interpreter_morts_par_annee(sans_dates)
-    assert "Aucune année de décès connue pour les" in phrase
+    assert "Aucune année de décès connue pour les" in texte(phrase)
 
 
 def test_interpreter_ruralite(communes: pd.DataFrame) -> None:
-    """La corrélation et les deux départements extrêmes sont cités."""
+    """La corrélation, la pente et les départements extrêmes sont cités."""
     phrase = interpreter_ruralite(communes)
-    assert phrase.startswith("Coefficient de corrélation : r =")
-    assert "Département le plus rural :" in phrase
-    assert "Le moins rural :" in phrase
+    phrase_txt = texte(phrase)
+    assert phrase_txt.startswith("Coefficient de corrélation : r =")
+    assert "Département le plus rural :" in phrase_txt
+    assert "Le moins rural :" in phrase_txt
+    assert "Chaque hausse de 10 points de ruralité" in phrase_txt
 
 
 def test_interpreter_ruralite_un_dep(communes: pd.DataFrame) -> None:
     """Avec un seul département, son taux et sa part rurale sont donnés."""
     manche = communes[communes["departement"] == "50"]
     phrase = interpreter_ruralite(manche)
-    assert phrase.startswith("Département 50 :")
-    assert "de population rurale" in phrase
+    phrase_txt = texte(phrase)
+    assert phrase_txt.startswith("Département 50 :")
+    assert "de population rurale" in phrase_txt
 
 
 def test_interpreter_ruralite_vide(communes: pd.DataFrame) -> None:

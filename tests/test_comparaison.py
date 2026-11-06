@@ -125,11 +125,11 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
     assert len(ruralite.data[0].x) == 3
     # Paris en 1914, Cherbourg deux fois en 1915 ; L'Abergement sans année
     assert list(annees.data[0].y) == [1, 2, 0, 0, 0, 0]
-    assert "Taux les plus élevés" in obs_carte
-    assert "Médiane de la sélection" in obs_hist
-    assert "Écart entre « Moins de 500 hab. »" in obs_barres
-    assert "Coefficient de corrélation" in obs_ruralite
-    assert "Année la plus meurtrière" in obs_annees
+    assert "Taux les plus élevés" in texte(obs_carte)
+    assert "Médiane de la sélection" in texte(obs_hist)
+    assert "Écart entre « Moins de 500 hab. »" in texte(obs_barres)
+    assert "Coefficient de corrélation" in texte(obs_ruralite)
+    assert "Année la plus meurtrière" in texte(obs_annees)
 
 
 def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
@@ -152,8 +152,8 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
     assert "Paris" not in carte
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
     assert list(annees.data[0].y) == [0, 2, 0, 0, 0, 0]
-    assert "morts pour 1 000 habitants" in obs_carte
-    assert "Département 50" in obs_ruralite
+    assert "morts pour 1 000 habitants" in texte(obs_carte)
+    assert "Département 50" in texte(obs_ruralite)
 
 
 def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
@@ -194,8 +194,8 @@ def test_mettre_a_jour_aucune_tranche(
     assert texte(resume).startswith("Dans les 0 communes retenues, 0 ")
     assert "Paris" not in carte
     assert sum(annees.data[0].y) == 0
-    assert obs_carte == "Aucune commune sélectionnée."
-    assert obs_hist == "Aucune commune sélectionnée."
-    assert "Écart entre « Moins de 500 hab. »" in obs_barres
-    assert obs_ruralite != ""
-    assert obs_annees == "Aucun soldat dans la sélection."
+    assert texte(obs_carte) == "Aucune commune sélectionnée."
+    assert texte(obs_hist) == "Aucune commune sélectionnée."
+    assert "Écart entre « Moins de 500 hab. »" in texte(obs_barres)
+    assert texte(obs_ruralite) != ""
+    assert texte(obs_annees) == "Aucun soldat dans la sélection."

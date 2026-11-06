@@ -48,6 +48,35 @@ NOMS_DES_MOIS = [
     "novembre",
     "décembre",
 ]
+EVENEMENTS = {
+    "1914-08": "Bataille des Frontières",
+    "1914-09": "Première bataille de la Marne",
+    "1914-10": "Bataille de l'Yser",
+    "1914-11": "Première bataille d'Ypres",
+    "1914-12": "Première offensive de Champagne",
+    "1915-02": "Offensive de Champagne",
+    "1915-04": "Deuxième bataille d'Ypres",
+    "1915-05": "Deuxième bataille d'Artois",
+    "1915-09": "Offensives de Champagne et d'Artois",
+    "1916-02": "Début de la bataille de Verdun",
+    "1916-05": "Combats pour Douaumont",
+    "1916-07": "Bataille de la Somme",
+    "1916-10": "Reprise de Douaumont",
+    "1916-12": "Fin de la bataille de Verdun",
+    "1917-04": "Offensive du Chemin des Dames",
+    "1917-05": "Crise des mutineries",
+    "1917-08": "Bataille de Verdun (Pétain)",
+    "1917-10": "Bataille de La Malmaison",
+    "1918-03": "Offensive allemande Michael",
+    "1918-05": "Troisième bataille de l'Aisne",
+    "1918-06": "Bataille du Matz",
+    "1918-07": "Seconde bataille de la Marne",
+    "1918-08": "Offensive des Cent-Jours",
+    "1918-09": "Rupture de la ligne Hindenburg",
+    "1918-10": "Poussée générale alliée",
+    "1918-11": "Armistice du 11 novembre",
+    "1919-06": "Traité de Versailles",
+}
 STYLE_INFOBULLE = (
     "font-family: 'Libre Franklin', Arial, sans-serif; font-size: 13px;"
     "color: #1c2431; background: #ffffff; border: 1px solid #d9dbd6;"
@@ -329,7 +358,7 @@ class AnimationMensuelle(MacroElement):
         <style>
             .animation-mois {
                 background: #ffffff; border: 1px solid #d9dbd6;
-                padding: 8px 10px; width: 280px; color: #1c2431;
+                padding: 8px 10px; width: 310px; color: #1c2431;
                 font-family: 'Libre Franklin', Arial, sans-serif;
                 font-size: 13px;
             }
@@ -343,7 +372,10 @@ class AnimationMensuelle(MacroElement):
             .animation-mois input { flex: 1; accent-color: #a3201d; }
             .animation-mois .mois { font-size: 16px; font-weight: 600;
                 margin: 4px 0 2px; }
-            .animation-mois .total { color: #5d6673; }
+            .animation-mois .evenement { font-size: 12px; font-weight: 600;
+                color: #a3201d; min-height: 16px; line-height: 1.3;
+                margin-bottom: 2px; }
+            .animation-mois .total { color: #5d6673; font-size: 12px; }
             .animation-mois .echelle { display: flex; margin-top: 6px; }
             .animation-mois .echelle span { flex: 1; height: 10px; }
             .animation-mois .bornes { display: flex;
@@ -358,6 +390,8 @@ class AnimationMensuelle(MacroElement):
             var communes = {{ this.communes.get_name() }};
             var libelles = {{ this.donnees.libelles|tojson }};
             var totaux = {{ this.donnees.totaux|tojson }};
+            var evenements = {{ this.donnees.evenements|tojson }};
+            var topDeps = {{ this.donnees.top_deps|tojson }};
             var couleurs = {{ this.donnees.couleurs|tojson }};
             var palette = {{ this.donnees.palette|tojson }};
             var dernier = libelles.length - 1;
@@ -398,6 +432,7 @@ class AnimationMensuelle(MacroElement):
                     dernier + '" value="0">' +
                     '<button class="bilan actif">Bilan</button></div>' +
                     '<div class="mois">Bilan 1914-1919</div>' +
+                    '<div class="evenement"></div>' +
                     '<div class="total">' +
                     'Appuyez sur ▶ pour voir chaque mois</div>' +
                     '<div class="echelle">' + cases + '</div>' +
@@ -416,6 +451,7 @@ class AnimationMensuelle(MacroElement):
             var boutonBilan = div.querySelector(".bilan");
             var curseur = div.querySelector(".curseur");
             var titre = div.querySelector(".mois");
+            var evenement = div.querySelector(".evenement");
             var total = div.querySelector(".total");
             var echelle = div.querySelector(".echelle");
             var bornes = div.querySelector(".bornes");
@@ -434,11 +470,16 @@ class AnimationMensuelle(MacroElement):
                 boutonBilan.classList.toggle("actif", enBilan);
                 if (enBilan) {
                     titre.textContent = "Bilan 1914-1919";
+                    evenement.textContent = "";
                     total.textContent = "Appuyez sur ▶ pour voir chaque mois";
                 } else {
                     curseur.value = indice;
                     titre.textContent = libelles[indice];
-                    total.textContent = totaux[indice] + " morts ce mois-ci";
+                    evenement.textContent = evenements[indice] || "";
+                    var depTxt =
+                        topDeps[indice] ? " · " + topDeps[indice] : "";
+                    total.textContent =
+                        totaux[indice] + " morts national" + depTxt;
                 }
                 communes.setStyle(communes.options.style);
             }
@@ -497,14 +538,9 @@ class AnimationMensuelle(MacroElement):
         self.carte = carte
         self.communes = communes
 
-        # Les mois dans l'ordre, et le total de morts de chacun
-        totaux_par_mois = morts_du_mois.groupby("mois")["morts"].sum()
-        libelles = []
-        totaux = []
-        for cle, total in totaux_par_mois.items():
-            libelles.append(libelle_mois(str(cle)))
-            totaux.append(separer_milliers(int(total)))
-
+        libelles, totaux, evenements, top_deps = (
+            preparer_metadonnees_mensuelles(morts_du_mois)
+        )
         pas = pas_mensuel(morts_du_mois)
         self.donnees = {
             "duree": DUREE_MOIS,
@@ -512,6 +548,34 @@ class AnimationMensuelle(MacroElement):
             "palette": PALETTE,
             "libelles": libelles,
             "totaux": totaux,
+            "evenements": evenements,
+            "top_deps": top_deps,
             "maximum": f"{pas * len(PALETTE):.0f}",
             "couleurs": couleurs_par_mois(morts_du_mois, pas),
         }
+
+
+def preparer_metadonnees_mensuelles(
+    morts_du_mois: pd.DataFrame,
+) -> tuple[list[str], list[str], list[str], list[str]]:
+    """Prépare libellés, totaux, événements et départements par mois."""
+    totaux_par_mois = morts_du_mois.groupby("mois")["morts"].sum()
+    libelles: list[str] = []
+    totaux: list[str] = []
+    evenements: list[str] = []
+    top_deps: list[str] = []
+    for cle, total in totaux_par_mois.items():
+        mois_str = str(cle)
+        libelles.append(libelle_mois(mois_str))
+        totaux.append(separer_milliers(int(total)))
+        evenements.append(EVENEMENTS.get(mois_str, ""))
+        sous_table = morts_du_mois[morts_du_mois["mois"] == mois_str]
+        if not sous_table.empty and sous_table["morts"].sum() > 0:
+            ligne_max = sous_table.sort_values(
+                "taux", ascending=False
+            ).iloc[0]
+            dep_max = str(ligne_max["departement"])
+            top_deps.append(f"Dép. le plus touché : {dep_max}")
+        else:
+            top_deps.append("")
+    return libelles, totaux, evenements, top_deps
