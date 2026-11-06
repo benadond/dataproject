@@ -19,6 +19,17 @@ from src.components.filtres import (
 )
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
+from src.pages.comparaison.interpretations import (
+    TEXTE_ANNEES_FIXE,
+    TEXTE_BARRES_FIXE,
+    TEXTE_CARTE_FIXE,
+    TEXTE_HISTOGRAMME_FIXE,
+    creer_observation,
+    interpreter_barres_tranches,
+    interpreter_carte,
+    interpreter_histogramme,
+    interpreter_morts_par_annee,
+)
 from src.utils.common_functions import (
     filtrer_communes,
     filtrer_morts,
@@ -31,6 +42,10 @@ ID_CARTE = "carte"
 ID_HISTOGRAMME = "histogramme"
 ID_BARRES_TRANCHES = "barres-tranches"
 ID_MORTS_PAR_ANNEE = "morts-par-annee"
+ID_OBS_CARTE = "obs-carte"
+ID_OBS_HISTOGRAMME = "obs-histogramme"
+ID_OBS_BARRES = "obs-barres"
+ID_OBS_ANNEES = "obs-annees"
 # Sans barre d'outils Plotly : le survol suffit et la page reste sobre
 CONFIG_GRAPHIQUE = dcc.Graph.Config(displayModeBar=False, responsive=True)
 
@@ -72,23 +87,29 @@ def creer_panneau(
     titre: str,
     note: str,
     contenu: Component,
+    observation: Component | None = None,
     classe: str = "",
 ) -> html.Section:
-    """Encadre un graphique avec son titre et sa note explicative.
+    """Encadre un graphique avec son titre, sa note et son observation.
 
     Args:
         titre (str): Titre du panneau.
         note (str): Phrase d'explication sous le titre.
         contenu (Component): Composant Dash à afficher.
+        observation (Component | None): Bloc d'observation optionnel.
         classe (str): Classe CSS complémentaire facultative.
 
     Returns:
         html.Section: Section HTML stylisée pour le graphique.
     """
-    return html.Section(
-        [html.H2(titre), html.P(note, className="note"), contenu],
-        className=f"bloc {classe}".strip(),
-    )
+    enfants: list[Component] = [
+        html.H2(titre),
+        html.P(note, className="note"),
+        contenu,
+    ]
+    if observation is not None:
+        enfants.append(observation)
+    return html.Section(enfants, className=f"bloc {classe}".strip())
 
 
 def creer_graphique(identifiant: str) -> html.Div:
@@ -146,25 +167,41 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
                             color="#a3201d",
                             type="dot",
                         ),
-                        "bloc-carte",
+                        observation=creer_observation(
+                            TEXTE_CARTE_FIXE,
+                            ID_OBS_CARTE,
+                        ),
+                        classe="bloc-carte",
                     ),
                     creer_panneau(
                         "Comment se répartissent les communes",
                         "La ligne pointillée marque le taux de toute la "
                         "France.",
                         creer_graphique(ID_HISTOGRAMME),
+                        observation=creer_observation(
+                            TEXTE_HISTOGRAMME_FIXE,
+                            ID_OBS_HISTOGRAMME,
+                        ),
                     ),
                     creer_panneau(
                         "Villages, bourgs et villes",
                         "Ce graphique ignore le filtre de taille pour "
                         "comparer toutes les tailles entre elles.",
                         creer_graphique(ID_BARRES_TRANCHES),
+                        observation=creer_observation(
+                            TEXTE_BARRES_FIXE,
+                            ID_OBS_BARRES,
+                        ),
                     ),
                     creer_panneau(
                         "Année après année",
                         "Les soldats nés dans les communes retenues, selon "
                         "l'année de leur mort.",
                         creer_graphique(ID_MORTS_PAR_ANNEE),
+                        observation=creer_observation(
+                            TEXTE_ANNEES_FIXE,
+                            ID_OBS_ANNEES,
+                        ),
                     ),
                 ],
                 className="contenu",
@@ -206,6 +243,13 @@ def enregistrer_callbacks(
                 component_id=ID_MORTS_PAR_ANNEE,
                 component_property="figure",
             ),
+            Output(component_id=ID_OBS_CARTE, component_property="children"),
+            Output(
+                component_id=ID_OBS_HISTOGRAMME,
+                component_property="children",
+            ),
+            Output(component_id=ID_OBS_BARRES, component_property="children"),
+            Output(component_id=ID_OBS_ANNEES, component_property="children"),
         ],
         [
             Input(component_id=ID_DEPARTEMENTS, component_property="value"),
@@ -244,6 +288,7 @@ def enregistrer_callbacks(
         france = filtrer_communes(
             communes, [], toutes_les_tranches, exclure_annexees
         )
+        taux_nat = taux_global(france)
         carte_html = (
             creer_carte(
                 selection,
@@ -254,10 +299,18 @@ def enregistrer_callbacks(
             .get_root()
             .render()
         )
+        obs_carte = interpreter_carte(selection, taux_nat, departements)
+        obs_hist = interpreter_histogramme(selection, taux_nat)
+        obs_barres = interpreter_barres_tranches(toutes_tailles)
+        obs_annees = interpreter_morts_par_annee(morts)
         return [
             resumer(selection),
             carte_html,
-            creer_histogramme(selection, taux_global(france)),
+            creer_histogramme(selection, taux_nat),
             creer_barres_tranches(toutes_tailles),
             creer_morts_par_annee(morts),
+            obs_carte,
+            obs_hist,
+            obs_barres,
+            obs_annees,
         ]

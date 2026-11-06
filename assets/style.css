@@ -224,6 +224,40 @@ a:hover { color: var(--garance); }
 
 .graphique { height: 440px; }
 
+/* Bloc « Ce qu'on observe » */
+
+.observation {
+  margin-top: 16px;
+  padding: 16px 20px;
+  background: var(--bande);
+  border-left: 3px solid var(--bleu-horizon);
+}
+
+.observation h3 {
+  margin: 0 0 8px;
+  font-family: var(--titres);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--encre);
+}
+
+.observation p {
+  margin: 0 0 8px;
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--encre);
+}
+
+.observation p:last-child {
+  margin-bottom: 0;
+}
+
+.observation .texte-dynamique {
+  font-weight: 600;
+  color: var(--garance);
+}
+
 /* Page introuvable */
 
 .page-introuvable .bloc p {
@@ -276,5 +310,9 @@ a:hover { color: var(--garance); }
   .bloc { margin-top: 36px; }
   .carte { height: 460px; }
   .graphique { height: 360px; }
+  .observation {
+    padding: 12px 14px;
+    margin-top: 12px;
+  }
   .footer { padding: 24px 16px 32px; }
 }
