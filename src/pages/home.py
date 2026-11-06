@@ -112,8 +112,8 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
                     ),
                     creer_panneau(
                         "Villages, bourgs et villes",
-                        "Ce graphique ignore le filtre de taille pour comparer "
-                        "toutes les tailles entre elles.",
+                        "Ce graphique ignore le filtre de taille pour "
+                        "comparer toutes les tailles entre elles.",
                         creer_graphique(ID_BARRES_TRANCHES),
                     ),
                     creer_panneau(

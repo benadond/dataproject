@@ -48,7 +48,9 @@ def soldats() -> pd.DataFrame:
     une commune absente de la table des communes."""
     return pd.DataFrame(
         {
-            "code_insee": ["75056", "50129", "50129", "67482", "01001", "14118"],
+            "code_insee": [
+                "75056", "50129", "50129", "67482", "01001", "14118"
+            ],
             "departement": ["75", "50", "50", "67", "1", "14"],
             "annee_deces": [1914.0, 1915.0, 1915.0, 1918.0, None, 1916.0],
             "mois_deces": [8.0, 3.0, 3.0, 11.0, None, 7.0],

@@ -71,7 +71,9 @@ def creer_app(
         Output(ID_CONTENU, "children"),
         Input(ID_URL, "pathname"),
     )
-    def afficher_page(adresse: str | None) -> tuple[html.Nav, html.Div | html.Main]:
+    def afficher_page(
+        adresse: str | None,
+    ) -> tuple[html.Nav, html.Div | html.Main]:
         if adresse == "/about":
             return creer_navbar(adresse), creer_page_about()
         # Toute autre adresse mène à la page d'accueil
@@ -86,7 +88,7 @@ def ouvrir_navigateur(url: str) -> None:
     échoue (gio) : on passe alors par explorer.exe, côté Windows."""
     explorer = shutil.which("explorer.exe")
     if explorer:
-        subprocess.Popen([explorer, url])
+        subprocess.run([explorer, url], check=False)
     else:
         webbrowser.open(url)
 

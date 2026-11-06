@@ -74,7 +74,7 @@ def taux_departements(communes: pd.DataFrame) -> dict[str, float]:
     """
     totaux = communes.groupby("departement")[["morts", "pop_1911"]].sum()
     taux = 1000 * totaux["morts"] / totaux["pop_1911"]
-    return taux.fillna(0.0).to_dict()
+    return {str(dep): float(val) for dep, val in taux.fillna(0.0).items()}
 
 
 def creer_contours(
@@ -312,10 +312,10 @@ class AnimationMensuelle(MacroElement):
         (function () {
             var carte = {{ this.carte.get_name() }};
             var communes = {{ this.communes.get_name() }};
-            var libelles = {{ this.libelles|tojson }};
-            var totaux = {{ this.totaux|tojson }};
-            var couleurs = {{ this.couleurs|tojson }};
-            var palette = {{ this.palette|tojson }};
+            var libelles = {{ this.donnees.libelles|tojson }};
+            var totaux = {{ this.donnees.totaux|tojson }};
+            var couleurs = {{ this.donnees.couleurs|tojson }};
+            var palette = {{ this.donnees.palette|tojson }};
             var dernier = libelles.length - 1;
             // -1 : la carte du bilan ; 0, 1, 2… : le mois affiché
             var indice = -1;
@@ -344,7 +344,8 @@ class AnimationMensuelle(MacroElement):
                 var div = L.DomUtil.create("div", "animation-mois");
                 var cases = "";
                 for (var i = 0; i < palette.length; i++) {
-                    cases += '<span style="background:' + palette[i] + '"></span>';
+                    cases +=
+                        '<span style="background:' + palette[i] + '"></span>';
                 }
                 div.innerHTML =
                     '<div class="ligne">' +
@@ -353,11 +354,12 @@ class AnimationMensuelle(MacroElement):
                     dernier + '" value="0">' +
                     '<button class="bilan actif">Bilan</button></div>' +
                     '<div class="mois">Bilan 1914-1919</div>' +
-                    '<div class="total">Appuyez sur ▶ pour voir chaque mois</div>' +
+                    '<div class="total">' +
+                    'Appuyez sur ▶ pour voir chaque mois</div>' +
                     '<div class="echelle">' + cases + '</div>' +
                     '<div class="bornes"><span>0</span>' +
-                    '<span>{{ this.titre }}</span>' +
-                    '<span>{{ this.maximum }}+</span></div>';
+                    '<span>{{ this.donnees.titre }}</span>' +
+                    '<span>{{ this.donnees.maximum }}+</span></div>';
                 // Cliquer ou glisser dans le panneau ne déplace pas la carte
                 L.DomEvent.disableClickPropagation(div);
                 L.DomEvent.disableScrollPropagation(div);
@@ -421,7 +423,7 @@ class AnimationMensuelle(MacroElement):
                     montrer(0);
                 }
                 boutonLecture.textContent = "❚❚";
-                minuterie = setInterval(avancer, {{ this.duree }});
+                minuterie = setInterval(avancer, {{ this.donnees.duree }});
             });
 
             curseur.addEventListener("input", function () {
@@ -450,18 +452,22 @@ class AnimationMensuelle(MacroElement):
         super().__init__()
         self.carte = carte
         self.communes = communes
-        self.duree = DUREE_MOIS
-        self.titre = TITRE_MOIS
-        self.palette = PALETTE
 
         # Les mois dans l'ordre, et le total de morts de chacun
         totaux_par_mois = morts_du_mois.groupby("mois")["morts"].sum()
-        self.libelles = []
-        self.totaux = []
+        libelles = []
+        totaux = []
         for cle, total in totaux_par_mois.items():
-            self.libelles.append(libelle_mois(str(cle)))
-            self.totaux.append(separer_milliers(int(total)))
+            libelles.append(libelle_mois(str(cle)))
+            totaux.append(separer_milliers(int(total)))
 
         pas = pas_mensuel(morts_du_mois)
-        self.maximum = f"{pas * len(PALETTE):.0f}"
-        self.couleurs = couleurs_par_mois(morts_du_mois, pas)
+        self.donnees = {
+            "duree": DUREE_MOIS,
+            "titre": TITRE_MOIS,
+            "palette": PALETTE,
+            "libelles": libelles,
+            "totaux": totaux,
+            "maximum": f"{pas * len(PALETTE):.0f}",
+            "couleurs": couleurs_par_mois(morts_du_mois, pas),
+        }

@@ -21,7 +21,10 @@ def creer_footer() -> html.Div:
                         href="https://didomena.ehess.fr/downloads/kd17cw827",
                         target="_blank",
                     ),
-                    " (des villages de Cassini aux communes d'aujourd'hui) et ",
+                    (
+                        " (des villages de Cassini "
+                        "aux communes d'aujourd'hui) et "
+                    ),
                     html.A(
                         "INSEE",
                         href="https://www.insee.fr/fr/information/5057840",

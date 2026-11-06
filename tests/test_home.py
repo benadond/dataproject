@@ -73,7 +73,7 @@ def test_graphique_dans_un_cadre() -> None:
     oublie sa classe : la hauteur vient donc d'un cadre autour de lui,
     sans quoi le graphique déborde sur les suivants."""
     cadre = creer_graphique("histogramme")
-    assert cadre.className == "graphique"
+    assert cadre.to_plotly_json()["props"]["className"] == "graphique"
     assert cadre.children.id == "histogramme"
     assert cadre.children.style == {"height": "100%"}
 

@@ -45,7 +45,9 @@ def creer_filtres(departements: list[str]) -> html.Aside:
                 id=ID_ANNEXEES,
                 options=[
                     {
-                        "label": "Exclure l'Alsace-Moselle (allemande en 1914)",
+                        "label": (
+                            "Exclure l'Alsace-Moselle (allemande en 1914)"
+                        ),
                         "value": VALEUR_EXCLURE,
                     }
                 ],

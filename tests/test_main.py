@@ -62,4 +62,4 @@ def test_colonnes_table(tmp_path: Path) -> None:
     table = pd.DataFrame({"code_insee": ["50129"], "mois_deces": [3.0]})
     enregistrer_tables({"cleaned": table}, url)
     assert colonnes_table("cleaned", url) == ["code_insee", "mois_deces"]
-    assert colonnes_table("absente", url) == []
+    assert not colonnes_table("absente", url)
