@@ -192,6 +192,24 @@ a:hover { color: var(--garance); }
 
 .graphique { height: 440px; }
 
+/* Page introuvable */
+
+.page-introuvable .bloc p {
+  max-width: 68ch;
+}
+
+.page-introuvable a {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--garance);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page-introuvable a:hover {
+  text-decoration: underline;
+}
+
 /* Pied de page */
 
 .footer {

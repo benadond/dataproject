@@ -187,7 +187,7 @@ def test_navbar() -> None:
     """Un lien par page, seul celui de la page affichée est mis en valeur."""
     liens = creer_navbar("/about").children[1].children
     assert [lien.href for lien in liens] == list(PAGES)
-    assert [lien.className for lien in liens] == ["", "lien-actif"]
+    assert [lien.className for lien in liens] == ["", "", "lien-actif"]
 
 
 
