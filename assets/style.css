@@ -301,6 +301,89 @@ span.chiffre-cle {
   text-decoration: underline;
 }
 
+/* Panneau Face-à-face */
+
+.face-selecteurs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 16px 0 24px;
+}
+
+.face-selecteurs label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.grille-face-a-face {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin: 24px 0;
+}
+
+.colonne-face {
+  padding: 20px;
+  background: var(--bande);
+  border-radius: 4px;
+}
+
+.colonne-face.territoire-a {
+  border-top: 4px solid var(--garance);
+}
+
+.colonne-face.territoire-b {
+  border-top: 4px solid var(--bleu-horizon);
+}
+
+.colonne-face .titre-territoire {
+  margin: 0 0 16px;
+  font-family: var(--titres);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.colonne-face.territoire-a .titre-territoire {
+  color: var(--garance);
+}
+
+.colonne-face.territoire-b .titre-territoire {
+  color: var(--bleu-horizon);
+}
+
+.colonne-face.territoire-b .chiffre-cle .valeur.taux {
+  color: var(--bleu-horizon);
+}
+
+.chiffres-territoire {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.chiffres-territoire .chiffre-cle {
+  border-top: 1px solid var(--filet);
+  padding-top: 10px;
+}
+
+.chiffres-territoire .chiffre-cle .valeur {
+  font-size: clamp(20px, 2.2vw, 28px);
+}
+
+.chiffres-territoire .chiffre-cle .libelle {
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.grille-graphiques-face {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 24px 0;
+}
+
 /* Page introuvable */
 
 .page-introuvable .bloc p {
@@ -349,6 +432,20 @@ span.chiffre-cle {
   .chiffres-cles {
     grid-template-columns: 1fr;
     gap: 20px;
+  }
+  .face-selecteurs {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .grille-face-a-face {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .chiffres-territoire {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .grille-graphiques-face {
+    grid-template-columns: 1fr;
   }
   .bloc { margin-top: 36px; }
   .carte { height: 460px; }

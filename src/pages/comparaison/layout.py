@@ -11,6 +11,23 @@ from dash.development.base_component import Component
 import config
 from src.components.barres_tranches import creer_barres_tranches
 from src.components.carte import creer_carte
+from src.components.face_a_face import (
+    DEFAUT_TERRITOIRE_A,
+    DEFAUT_TERRITOIRE_B,
+    ID_CHIFFRES_FACE,
+    ID_GRAPH_ANNEES_FACE,
+    ID_GRAPH_TRANCHES_FACE,
+    ID_OBS_FACE,
+    ID_TERRITOIRE_A,
+    ID_TERRITOIRE_B,
+    calculer_stats_territoire,
+    creer_chiffres_face_a_face,
+    creer_graph_annees_face,
+    creer_graph_tranches_face,
+    creer_panneau_face_a_face,
+    interpreter_face_a_face,
+    nom_territoire,
+)
 from src.components.filtres import (
     ID_ANNEXEES,
     ID_DEPARTEMENTS,
@@ -145,11 +162,16 @@ def creer_graphique(identifiant: str) -> html.Div:
     )
 
 
-def creer_page(communes: pd.DataFrame) -> html.Div:
+def creer_page(
+    communes: pd.DataFrame,
+    contours_departements: dict[str, dict[str, Any]] | None = None,
+) -> html.Div:
     """Crée la page de comparaison des territoires avec ses graphiques.
 
     Args:
         communes (pd.DataFrame): Ensemble des communes disponibles.
+        contours_departements (dict[str, dict[str, Any]] | None): Contours
+            pour les libellés de départements.
 
     Returns:
         html.Div: Contenu complet de la page de comparaison.
@@ -234,6 +256,9 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
                             TEXTE_ANNEES_FIXE,
                             ID_OBS_ANNEES,
                         ),
+                    ),
+                    creer_panneau_face_a_face(
+                        departements, contours_departements
                     ),
                     creer_resume_executif(),
                 ],
@@ -406,4 +431,59 @@ def enregistrer_callbacks(
             interpreter_ruralite(toutes_tailles),
             interpreter_morts_par_annee(morts),
             note_carte,
+        ]
+
+    @app.callback(
+        [
+            Output(
+                component_id=ID_CHIFFRES_FACE,
+                component_property="children",
+            ),
+            Output(
+                component_id=ID_GRAPH_ANNEES_FACE,
+                component_property="figure",
+            ),
+            Output(
+                component_id=ID_GRAPH_TRANCHES_FACE,
+                component_property="figure",
+            ),
+            Output(
+                component_id=ID_OBS_FACE,
+                component_property="children",
+            ),
+        ],
+        [
+            Input(component_id=ID_TERRITOIRE_A, component_property="value"),
+            Input(component_id=ID_TERRITOIRE_B, component_property="value"),
+        ],
+    )
+    def mettre_a_jour_face_a_face(
+        territoire_a: str | None,
+        territoire_b: str | None,
+    ) -> list[Any]:
+        """Met à jour les chiffres clés et graphiques du face-à-face.
+
+        Args:
+            territoire_a (str | None): Territoire choisi pour A.
+            territoire_b (str | None): Territoire choisi pour B.
+
+        Returns:
+            list[Any]: Chiffres clés, 2 graphiques et texte comparatif.
+        """
+        code_a = territoire_a or DEFAUT_TERRITOIRE_A
+        code_b = territoire_b or DEFAUT_TERRITOIRE_B
+        ref_france = communes[~communes["annexee_1914"]]
+        stats_a = calculer_stats_territoire(
+            communes, soldats, code_a, ref_france
+        )
+        stats_b = calculer_stats_territoire(
+            communes, soldats, code_b, ref_france
+        )
+        nom_a = nom_territoire(code_a, contours_departements)
+        nom_b = nom_territoire(code_b, contours_departements)
+        return [
+            creer_chiffres_face_a_face(stats_a, stats_b, nom_a, nom_b),
+            creer_graph_annees_face(stats_a, stats_b, nom_a, nom_b),
+            creer_graph_tranches_face(stats_a, stats_b, nom_a, nom_b),
+            interpreter_face_a_face(stats_a, stats_b, nom_a, nom_b),
         ]

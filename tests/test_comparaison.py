@@ -56,7 +56,7 @@ def test_resumer_vide(communes: pd.DataFrame) -> None:
 
 
 def test_creer_page(communes: pd.DataFrame) -> None:
-    """La page contient les filtres, le résumé et les quatre graphiques."""
+    """La page contient les filtres, le résumé, graphiques et face-à-face."""
     trouves = identifiants(creer_page(communes))
     assert [
         identifiant
@@ -75,6 +75,10 @@ def test_creer_page(communes: pd.DataFrame) -> None:
         "obs-ruralite",
         "morts-par-annee",
         "obs-annees",
+        "face-chiffres",
+        "face-graph-annees",
+        "face-graph-tranches",
+        "face-obs",
         "en-resume",
     ]
 
@@ -100,14 +104,35 @@ def fixture_mettre_a_jour(
     contours: dict[str, dict[str, Any]],
     contours_departements: dict[str, dict[str, Any]],
 ) -> Callable[..., tuple[Any, ...]]:
-    """Le callback de la page, appelé sans lancer le serveur."""
+    """Le callback des filtres, appelé sans lancer le serveur."""
     app = Dash(__name__)
     enregistrer_callbacks(
         app, communes, soldats, contours, contours_departements
     )
-    callback = next(iter(app.callback_map.values()))["callback"]
-    # Dash enveloppe la fonction : __wrapped__ est celle qu'on a écrite
-    return callback.__wrapped__
+    for entry in app.callback_map.values():
+        cb = entry["callback"].__wrapped__
+        if cb.__name__ == "mettre_a_jour":
+            return cb
+    raise RuntimeError("Callback mettre_a_jour introuvable")
+
+
+@pytest.fixture(name="mettre_a_jour_face_a_face")
+def fixture_mettre_a_jour_face_a_face(
+    communes: pd.DataFrame,
+    soldats: pd.DataFrame,
+    contours: dict[str, dict[str, Any]],
+    contours_departements: dict[str, dict[str, Any]],
+) -> Callable[..., tuple[Any, ...]]:
+    """Le callback du face-à-face, appelé sans lancer le serveur."""
+    app = Dash(__name__)
+    enregistrer_callbacks(
+        app, communes, soldats, contours, contours_departements
+    )
+    for entry in app.callback_map.values():
+        cb = entry["callback"].__wrapped__
+        if cb.__name__ == "mettre_a_jour_face_a_face":
+            return cb
+    raise RuntimeError("Callback mettre_a_jour_face_a_face introuvable")
 
 
 def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
@@ -228,3 +253,58 @@ def test_mettre_a_jour_aucune_tranche(
     assert texte(obs_ruralite) != ""
     assert texte(obs_annees) == "Aucun soldat dans la sélection."
     assert note_carte == ""
+
+
+def test_face_a_face_nominal(
+    mettre_a_jour_face_a_face: Callable[..., Any],
+) -> None:
+    """La comparaison de deux territoires renvoie chiffres, graphes et obs."""
+    (
+        chiffres,
+        graph_annees,
+        graph_tranches,
+        obs,
+    ) = mettre_a_jour_face_a_face("50", "75")
+    chiffres_txt = texte(chiffres)
+    assert "Manche" in chiffres_txt
+    assert "Paris" in chiffres_txt
+    assert "28,2" in chiffres_txt
+    assert "24,2" in chiffres_txt
+    assert len(graph_annees.data) == 2
+    assert len(graph_tranches.data) == 2
+    obs_txt = texte(obs)
+    assert "Manche" in obs_txt
+    assert "Paris" in obs_txt
+    assert "points" in obs_txt
+    assert "pertes en 1914" in obs_txt
+
+
+def test_face_a_face_identique(
+    mettre_a_jour_face_a_face: Callable[..., Any],
+) -> None:
+    """Comparer un territoire à lui-même affiche un message adapté."""
+    *_, obs = mettre_a_jour_face_a_face("75", "75")
+    obs_txt = texte(obs)
+    assert "Vous comparez" in obs_txt
+    assert "à lui-même" in obs_txt
+
+
+def test_face_a_face_alsace(
+    mettre_a_jour_face_a_face: Callable[..., Any],
+) -> None:
+    """Un territoire annexé déclenche une note explicative prudente."""
+    *_, obs = mettre_a_jour_face_a_face("67", "75")
+    obs_txt = texte(obs)
+    assert "Alsace-Moselle" in obs_txt
+    assert "armée allemande" in obs_txt
+
+
+def test_face_a_face_france_entiere(
+    mettre_a_jour_face_a_face: Callable[..., Any],
+) -> None:
+    """La France entière peut servir de territoire de référence."""
+    chiffres, _, _, obs = mettre_a_jour_face_a_face("FRANCE", "50")
+    chiffres_txt = texte(chiffres)
+    assert "France entière" in chiffres_txt
+    assert "Référence" in chiffres_txt
+    assert "France entière" in texte(obs)

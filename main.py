@@ -155,7 +155,7 @@ def creer_app(
         if adresse == "/comparaison":
             return [
                 creer_navbar("/comparaison"),
-                creer_page_comparaison(communes),
+                creer_page_comparaison(communes, contours_departements),
             ]
         if adresse == "/about":
             return [
