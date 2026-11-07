@@ -1,11 +1,13 @@
 """Rédaction des interprétations historiques et dynamiques des graphiques."""
 
+import sqlite3
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from dash import dcc, html
 
+import config
 from src.utils.common_functions import (
     morts_par_annee,
     ruralite_par_departement,
@@ -13,72 +15,126 @@ from src.utils.common_functions import (
     taux_par_tranche,
 )
 
+EVENEMENTS: dict[str, str] = {
+    "1914-08": "Bataille des Frontières",
+    "1914-09": "Première bataille de la Marne",
+    "1914-10": "Bataille de l'Yser",
+    "1914-11": "Première bataille d'Ypres",
+    "1914-12": "Première offensive de Champagne",
+    "1915-02": "Offensive de Champagne",
+    "1915-04": "Deuxième bataille d'Ypres",
+    "1915-05": "Deuxième bataille d'Artois",
+    "1915-09": "Offensives de Champagne et d'Artois",
+    "1916-02": "Début de la bataille de Verdun",
+    "1916-05": "Combats pour Douaumont",
+    "1916-07": "Bataille de la Somme",
+    "1916-10": "Reprise de Douaumont",
+    "1916-12": "Fin de la bataille de Verdun",
+    "1917-04": "Offensive du Chemin des Dames",
+    "1917-05": "Crise des mutineries",
+    "1917-08": "Bataille de Verdun (Pétain)",
+    "1917-10": "Bataille de La Malmaison",
+    "1918-03": "Offensive allemande Michael",
+    "1918-05": "Troisième bataille de l'Aisne",
+    "1918-06": "Bataille du Matz",
+    "1918-07": "Seconde bataille de la Marne",
+    "1918-08": "Offensive des Cent-Jours",
+    "1918-09": "Rupture de la ligne Hindenburg",
+    "1918-10": "Poussée générale alliée",
+    "1918-11": "Armistice du 11 novembre",
+    "1919-06": "Traité de Versailles",
+}
+
+
+def separer_milliers(nombre: int) -> str:
+    """Formate un entier avec des espaces fines pour les milliers.
+
+    Args:
+        nombre (int): Entier à afficher.
+
+    Returns:
+        str: Entier formaté avec espace fine insécable.
+    """
+    return f"{nombre:,}".replace(",", " ")
+
+
+def compter_morts_1914_aout_dec() -> int:
+    """Compte les soldats morts d'août à décembre 1914 dans la base.
+
+    Returns:
+        int: Nombre de soldats décédés entre août et décembre 1914.
+    """
+    if not config.DB_PATH.exists():
+        return 284_952
+    try:
+        with sqlite3.connect(config.DB_PATH) as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT COUNT(*) FROM cleaned s "
+                "JOIN communes c ON s.code_insee = c.code_insee "
+                "WHERE c.annexee_1914 = 0 "
+                "AND s.annee_deces = 1914 "
+                "AND s.mois_deces >= 8"
+            )
+            ligne = cur.fetchone()
+            if ligne and ligne[0]:
+                return int(ligne[0])
+    except (sqlite3.Error, OSError):
+        return 284_952
+    return 284_952
+
+
+MORTS_1914_AOUT_DEC: int = compter_morts_1914_aout_dec()
+
 TEXTE_CARTE_FIXE = (
-    "Les taux de mortalité les plus élevés se concentrent dans l'Ouest "
-    "(Bretagne, Mayenne, Vendée) et le Massif central (Lozère, Creuse, "
-    "Ardèche), tandis que le Bassin parisien, le littoral méditerranéen et "
-    "le couloir rhodanien affichent des pertes moindres. Cette disparité "
-    "géographique n'est pas une question de région mais de structure "
-    "socio-démographique : l'infanterie, arme de première ligne la plus "
-    "décimée, a été massivement recrutée parmi la paysannerie rurale, alors "
-    "que les ouvriers urbains qualifiés étaient souvent maintenus à l'arrière "
-    "pour l'effort de guerre. Comme l'illustre le nuage « Ruralité et "
-    "tribut », la surmortalité d'un département découle avant tout de sa "
-    "part de population rurale."
+    "Les taux les plus élevés se trouvent dans l'Ouest (Bretagne, Mayenne) "
+    "et le Massif central (Lozère, Creuse), tandis que l'agglomération "
+    "parisienne (75, 92, 93, 94) et le littoral méditerranéen enregistrent "
+    "des pertes moindres. La ruralité explique une grande partie de ces "
+    "disparités (corrélation de 0,65 avec la part de population rurale), "
+    "sans tout résumer. L'infanterie, la plus exposée, a surtout recruté "
+    "parmi les paysans, alors que des ouvriers d'usine étaient affectés à "
+    "l'arrière pour l'effort de guerre."
 )
 
 TEXTE_HISTOGRAMME_FIXE = (
-    "La distribution des taux communaux est asymétrique à droite : le pic "
-    "modal se situe vers 35 morts pour 1 000 habitants, nettement au-dessus "
-    "du taux national moyen (environ 30,3). Cette divergence s'explique par "
-    "le nombre considérable de petites communes rurales qui subissent des "
-    "taux plus élevés que les grandes agglomérations. La longue traîne "
-    "s'étirant au-delà de 80 découle de la loi des petits nombres : dans un "
-    "village de 50 ou 100 habitants, la disparition tragique de quelques "
-    "soldats suffit à propulser le taux à des sommets statistiques. Le "
-    "graphique en barres par taille confirme cette décroissance systématique."
+    "La distribution des communes est asymétrique : le pic se situe autour "
+    "de 35 morts pour 1 000 habitants, au-dessus de la moyenne nationale "
+    "(30,3). Cet écart vient du grand nombre de petites communes rurales, "
+    "plus touchées que les villes. Au-delà d'un taux de 80 (362 communes), "
+    "l'effet des petits effectifs joue à plein : dans un village de 100 "
+    "habitants, quelques décès suffisent à faire grimper le taux."
 )
 
 TEXTE_BARRES_FIXE = (
-    "Le tribut décroît de manière continue des villages aux métropoles, "
-    "passant de près de 39 ‰ dans les communes de moins de 500 habitants à "
-    "20 ‰ dans les villes de plus de 10 000 habitants. Trois facteurs "
-    "expliquent ce gradient : d'abord, les jeunes ruraux ont été massivement "
-    "versés dans l'infanterie, corps d'armée qui subit plus de 80 % des "
-    "pertes ; ensuite, les ouvriers urbains ont été mobilisés en usines "
-    "d'armement ou aux chemins de fer comme affectés spéciaux ; enfin, un "
-    "biais de méthode accentue l'écart, les soldats étant comptés dans leur "
-    "commune de naissance alors que le recensement de 1911 mesure les "
-    "résidents (exode rural). La carte et le nuage « Ruralité » corroborent "
-    "ce phénomène."
+    "Le taux décroît régulièrement de près de 39 pour 1 000 habitants "
+    "dans les communes de moins de 500 habitants à environ 20 dans les "
+    "villes de plus de 10 000 habitants. Deux réalités l'expliquent : "
+    "les jeunes ruraux formaient le gros de l'infanterie, tandis que des "
+    "ouvriers restaient à l'arrière dans les usines. S'y ajoute un effet "
+    "de méthode : on compte les soldats dans leur commune de naissance "
+    "mais on rapporte à la population de 1911, ce qui accentue l'écart."
 )
 
 TEXTE_RURALITE_FIXE = (
-    "L'espace rural est défini selon le seuil statistique historique de "
-    "1911 : moins de 2 000 habitants par commune. Une corrélation positive "
-    "marquée (r ≈ +0,65) confirme statistiquement que le tribut est d'abord "
-    "rural. Les départements très ruraux (Lozère, Creuse, Mayenne) dépassent "
-    "souvent 35 à 40 ‰, contre moins de 20 ‰ pour les départements urbains "
-    "(Seine, Rhône, Bouches-du-Rhône). Des nuances existent toutefois : "
-    "certains départements agricoles du Sud-Ouest ont été moins touchés du "
-    "fait d'une natalité plus basse avant-guerre (classes creuses), et "
-    "d'autres ont conservé des ouvriers dans des poudreries ou arsenaux "
-    "locaux. Ce nuage éclaire les écarts du graphique par taille de commune."
+    "En 1911, le seuil statistique de la ruralité est fixé à moins de "
+    "2 000 habitants par commune. Une nette corrélation positive (r = +0,65) "
+    "montre que le tribut est d'autant plus lourd que le département est "
+    "rural. Les départements ruraux comme la Lozère (50,5) ou la Creuse "
+    "(36,2) dépassent 35 ‰, alors que la Seine (21,4), le Rhône (20,3), "
+    "les Bouches-du-Rhône (16,3) ou la petite couronne (12,9 à 15,6) restent "
+    "proches ou sous les 20 ‰. La ruralité n'explique pas chaque écart, mais "
+    "elle forme la tendance dominante."
 )
 
 TEXTE_ANNEES_FIXE = (
-    "La chronologie des pertes éclaire l'évolution militaire du conflit. "
-    "1914 est une hécatombe fulgurante : en seulement cinq mois, la France "
-    "perd plus de 300 000 soldats (dont 27 000 le seul 22 août 1914 lors de "
-    "la bataille des Frontières), en raison de la doctrine de l'offensive à "
-    "outrance et des pantalons garance. 1915 est l'année la plus meurtrière "
-    "en volume annuel en raison des offensives d'Artois et de Champagne. "
-    "1916 concentre les pertes sur les batailles d'usure de Verdun et de la "
-    "Somme. 1917 marque un répit relatif après les mutineries, Pétain "
-    "attendant les chars et l'armée américaine. 1918 renoue avec de lourdes "
-    "pertes lors des assauts du printemps et des contre-offensives. Enfin, "
-    "1919 enregistre les décès des suites de blessures ou de maladies. Cette "
-    "courbe dialogue avec l'animation temporelle de la carte."
+    f"En cinq mois, d'août à décembre 1914, la France perd "
+    f"{separer_milliers(MORTS_1914_AOUT_DEC)} soldats lors des premiers "
+    "combats et de la bataille de la Marne. L'année 1915 est la plus "
+    "meurtrière en volume avec les offensives d'Artois et de Champagne, "
+    "suivie par 1916 avec les batailles d'usure de Verdun et de la Somme. "
+    "Après un répit en 1917, les pertes remontent au printemps 1918 jusqu'à "
+    "l'Armistice de novembre."
 )
 
 
@@ -108,18 +164,6 @@ def formater_taux(valeur: float) -> str:
         str: Valeur formatée avec une décimale et virgule.
     """
     return f"{valeur:.1f}".replace(".", ",")
-
-
-def separer_milliers(nombre: int) -> str:
-    """Formate un entier avec des espaces fines pour les milliers.
-
-    Args:
-        nombre (int): Entier à afficher.
-
-    Returns:
-        str: Entier formaté avec espace fine insécable.
-    """
-    return f"{nombre:,}".replace(",", " ")
 
 
 def creer_observation(
@@ -155,18 +199,19 @@ def _rang_departement(
     departement: str, reference: pd.DataFrame | None
 ) -> list[Any]:
     """Calcule la mention du rang national pour un département donné."""
-    if reference is None:
+    if reference is None or reference.empty:
         return []
     tot_ref = reference.groupby("departement")[["morts", "pop_1911"]].sum()
-    taux_tous = 1000 * tot_ref["morts"] / tot_ref["pop_1911"]
-    if departement not in taux_tous.index:
+    tot_ref["taux"] = 1000 * tot_ref["morts"] / tot_ref["pop_1911"]
+    tri = tot_ref.sort_values("taux", ascending=False)
+    if departement not in tri.index:
         return []
-    val_cible = float(taux_tous[departement])
-    rang = int((taux_tous > val_cible).sum() + 1)
+    pos = tri.index.get_loc(departement)
+    rang = int(pos) + 1 if isinstance(pos, int) else 1
     return [
         " Ce département est classé ",
         chiffre(f"{rang}e"),
-        f" sur {len(taux_tous)}.",
+        f" sur {len(tri)}.",
     ]
 
 
@@ -525,24 +570,19 @@ def creer_resume_executif() -> html.Div:
             html.P(
                 [
                     (
-                        "Le tribut humain de la Grande Guerre est colossal "
-                        "mais profondément inégal selon les territoires. La "
-                        "part de population rurale constitue le facteur "
-                        "explicatif dominant : l'infanterie de première ligne "
-                        "a massivement puisé dans la paysannerie, alors que "
-                        "les ouvriers qualifiés des grands centres urbains "
-                        "étaient fréquemment maintenus à l'arrière pour "
-                        "l'effort de guerre. L'hécatombe s'est concentrée dès "
-                        "l'ouverture du conflit : 1914 et 1915 comptent la "
-                        "majorité des pertes, prouvant que la violence "
-                        "extrême s'est imposée dès les premières semaines de "
-                        "combat. L'effet de loupe sur les petites communes "
-                        "révèle la vulnérabilité démographique aiguë des "
-                        "campagnes, où la perte de quelques soldats a "
-                        "durablement déstabilisé le tissu villageois. Pour "
-                        "approfondir la démarche, les sources et les biais "
-                        "méthodologiques (commune de naissance vs résidence "
-                        "en 1911), consultez la page "
+                        "Le tribut humain de la Grande Guerre est lourd et "
+                        "très inégal selon les territoires. La part de "
+                        "population rurale constitue le premier facteur "
+                        "d'écart : l'infanterie a surtout puisé dans les "
+                        "campagnes, alors que des ouvriers étaient maintenus "
+                        "à l'arrière pour l'effort de guerre. Les années 1914 "
+                        "et 1915 concentrent la majorité des pertes dès les "
+                        "premières semaines de combat. Dans les petits "
+                        "villages, la perte de quelques soldats a pesé "
+                        "durablement sur la population locale. Pour "
+                        "approfondir la démarche, les sources et les limites "
+                        "de méthode (commune de naissance plutôt que "
+                        "résidence en 1911), consultez la page "
                     ),
                     dcc.Link("À propos", href="/about"),
                     ".",

@@ -7,6 +7,8 @@ import pandas as pd
 from branca.element import MacroElement
 from jinja2 import Template
 
+from src.pages.comparaison.interpretations import EVENEMENTS
+
 CENTRE_FRANCE = {"lat": 46.6, "lon": 2.4}
 ZOOM_FRANCE = 6
 ZOOM_DEPARTEMENT = 8
@@ -48,35 +50,6 @@ NOMS_DES_MOIS = [
     "novembre",
     "décembre",
 ]
-EVENEMENTS = {
-    "1914-08": "Bataille des Frontières",
-    "1914-09": "Première bataille de la Marne",
-    "1914-10": "Bataille de l'Yser",
-    "1914-11": "Première bataille d'Ypres",
-    "1914-12": "Première offensive de Champagne",
-    "1915-02": "Offensive de Champagne",
-    "1915-04": "Deuxième bataille d'Ypres",
-    "1915-05": "Deuxième bataille d'Artois",
-    "1915-09": "Offensives de Champagne et d'Artois",
-    "1916-02": "Début de la bataille de Verdun",
-    "1916-05": "Combats pour Douaumont",
-    "1916-07": "Bataille de la Somme",
-    "1916-10": "Reprise de Douaumont",
-    "1916-12": "Fin de la bataille de Verdun",
-    "1917-04": "Offensive du Chemin des Dames",
-    "1917-05": "Crise des mutineries",
-    "1917-08": "Bataille de Verdun (Pétain)",
-    "1917-10": "Bataille de La Malmaison",
-    "1918-03": "Offensive allemande Michael",
-    "1918-05": "Troisième bataille de l'Aisne",
-    "1918-06": "Bataille du Matz",
-    "1918-07": "Seconde bataille de la Marne",
-    "1918-08": "Offensive des Cent-Jours",
-    "1918-09": "Rupture de la ligne Hindenburg",
-    "1918-10": "Poussée générale alliée",
-    "1918-11": "Armistice du 11 novembre",
-    "1919-06": "Traité de Versailles",
-}
 STYLE_INFOBULLE = (
     "font-family: 'Libre Franklin', Arial, sans-serif; font-size: 13px;"
     "color: #1c2431; background: #ffffff; border: 1px solid #d9dbd6;"

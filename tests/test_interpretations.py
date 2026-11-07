@@ -216,7 +216,7 @@ def test_creer_resume_executif() -> None:
     contenu_txt = texte(bloc)
     assert "En résumé" in contenu_txt
     assert "inégal selon les territoires" in contenu_txt
-    assert "facteur explicatif dominant" in contenu_txt
+    assert "premier facteur" in contenu_txt
     assert "1914 et 1915" in contenu_txt
-    assert "vulnérabilité démographique" in contenu_txt
+    assert "population locale" in contenu_txt
     assert "À propos" in contenu_txt
