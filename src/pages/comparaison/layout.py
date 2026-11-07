@@ -60,6 +60,7 @@ from src.utils.common_functions import (
     filtrer_morts,
     lire_contours_departements,
     morts_par_mois,
+    separer_milliers,
     taux_global,
 )
 
@@ -77,18 +78,6 @@ ID_OBS_RURALITE = "obs-ruralite"
 ID_OBS_ANNEES = "obs-annees"
 # Sans barre d'outils Plotly : le survol suffit et la page reste sobre
 CONFIG_GRAPHIQUE = dcc.Graph.Config(displayModeBar=False, responsive=True)
-
-
-def separer_milliers(nombre: int) -> str:
-    """Formate un entier avec des espaces fines entre les milliers.
-
-    Args:
-        nombre (int): Nombre à formater.
-
-    Returns:
-        str: Chaîne formatée avec séparateur de milliers.
-    """
-    return f"{nombre:,}".replace(",", " ")
 
 
 def resumer(communes: pd.DataFrame) -> list[str | html.Strong]:

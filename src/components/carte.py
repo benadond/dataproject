@@ -10,6 +10,7 @@ from branca.element import MacroElement
 from jinja2 import Template
 
 from src.pages.comparaison.interpretations import EVENEMENTS
+from src.utils.common_functions import separer_milliers
 
 CENTRE_FRANCE = {"lat": 46.6, "lon": 2.4}
 ZOOM_FRANCE = 6
@@ -62,11 +63,6 @@ STYLE_INFOBULLE = (
 def couleur(taux: float) -> str:
     """Donne la couleur de la tranche du taux, la dernière au-delà de 80."""
     return PALETTE[min(int(taux // PAS), len(PALETTE) - 1)]
-
-
-def separer_milliers(nombre: int) -> str:
-    """Écrit 2888110 sous la forme « 2 888 110 »."""
-    return f"{nombre:,}".replace(",", " ")
 
 
 def taux_departements(communes: pd.DataFrame) -> dict[str, float]:

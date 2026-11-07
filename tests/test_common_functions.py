@@ -16,6 +16,7 @@ from src.utils.common_functions import (
     morts_par_annee,
     morts_par_mois,
     ruralite_par_departement,
+    separer_milliers,
     simplifier_anneau,
     simplifier_coordonnees,
     taux_global,
@@ -207,6 +208,12 @@ def test_ruralite_par_departement(communes: pd.DataFrame) -> None:
     assert resultat.loc["50", "pop_rurale"] == 0
     assert resultat.loc["50", "part_rurale"] == pytest.approx(0.0)
     assert resultat.loc["50", "taux"] == pytest.approx(28.17, abs=0.01)
+
+
+def test_separer_milliers() -> None:
+    """Formate un entier avec une espace fine entre les milliers."""
+    assert separer_milliers(2888110) == "2 888 110"
+    assert separer_milliers(123) == "123"
 
 
 def test_ruralite_par_departement_vide(communes: pd.DataFrame) -> None:

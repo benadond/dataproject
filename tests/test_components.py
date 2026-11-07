@@ -64,7 +64,7 @@ def test_contours(
     assert len(geojson["features"]) == 4
     paris = geojson["features"][0]
     assert paris["geometry"] == contours["75056"]
-    assert paris["properties"]["pop_1911"] == "2 888 110"
+    assert paris["properties"]["pop_1911"] == "2 888 110"
     assert paris["properties"]["taux"] == "24.2"
     assert paris["properties"]["couleur_commune"] == PALETTE[2]
 

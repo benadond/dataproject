@@ -15,9 +15,8 @@ from src.pages.comparaison.interpretations import (
     chiffre,
     creer_observation,
     formater_taux,
-    separer_milliers,
 )
-from src.utils.common_functions import taux_par_tranche
+from src.utils.common_functions import separer_milliers, taux_par_tranche
 
 ID_PANNEAU_FACE = "panneau-face-a-face"
 ID_TERRITOIRE_A = "filtre-face-a"

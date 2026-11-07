@@ -31,6 +31,18 @@ def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
     return noms
 
 
+def separer_milliers(nombre: int) -> str:
+    """Formate un entier avec des espaces fines entre les milliers.
+
+    Args:
+        nombre (int): Nombre à formater.
+
+    Returns:
+        str: Chaîne formatée avec séparateur de milliers.
+    """
+    return f"{nombre:,}".replace(",", " ")
+
+
 def simplifier_anneau(anneau: list[list[float]]) -> list[list[float]]:
     """Arrondit les points à 3 décimales et filtre les doublons consécutifs.
 

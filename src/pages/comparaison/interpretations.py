@@ -11,6 +11,7 @@ import config
 from src.utils.common_functions import (
     morts_par_annee,
     ruralite_par_departement,
+    separer_milliers,
     taux_global,
     taux_par_tranche,
 )
@@ -44,18 +45,6 @@ EVENEMENTS: dict[str, str] = {
     "1918-11": "Armistice du 11 novembre",
     "1919-06": "Traité de Versailles",
 }
-
-
-def separer_milliers(nombre: int) -> str:
-    """Formate un entier avec des espaces fines pour les milliers.
-
-    Args:
-        nombre (int): Entier à afficher.
-
-    Returns:
-        str: Entier formaté avec espace fine insécable.
-    """
-    return f"{nombre:,}".replace(",", " ")
 
 
 def compter_morts_1914_aout_dec() -> int:

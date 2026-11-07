@@ -7,20 +7,9 @@ import config
 from src.components.header import creer_header
 from src.utils.common_functions import (
     filtrer_communes,
+    separer_milliers,
     taux_global,
 )
-
-
-def separer_milliers(nombre: int) -> str:
-    """Formate un entier avec des espaces fines entre les milliers.
-
-    Args:
-        nombre (int): Nombre entier à formater.
-
-    Returns:
-        str: Nombre sous forme de chaîne avec séparateur de milliers.
-    """
-    return f"{nombre:,}".replace(",", " ")
 
 
 def creer_chiffres_cles(communes: pd.DataFrame) -> html.Section:
