@@ -3,6 +3,7 @@
 import gzip
 import json
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -20,7 +21,7 @@ from src.utils.common_functions import (
 def test_creer_app(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
-    contours: dict[str, dict],
+    contours: dict[str, dict[str, Any]],
 ) -> None:
     """L'application Dash est créée avec une mise en page et trois
     callbacks : celui des pages, celui des filtres et le face-à-face."""
@@ -78,7 +79,7 @@ def test_colonnes_table(tmp_path: Path) -> None:
 def test_routage(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
-    contours: dict[str, dict],
+    contours: dict[str, dict[str, Any]],
     cas: tuple[str, str, str],
 ) -> None:
     """Le routage affiche la bonne page ou l'erreur 404 selon l'URL."""

@@ -1,5 +1,7 @@
 """Données de test partagées entre les fichiers de tests."""
 
+from typing import Any
+
 import pandas as pd
 import pytest
 
@@ -22,7 +24,7 @@ def communes() -> pd.DataFrame:
     )
 
 
-def carre(lon: float, lat: float) -> dict:
+def carre(lon: float, lat: float) -> dict[str, Any]:
     """Un petit carré autour d'un point, en guise de contour de commune."""
     coins = [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1), (-0.1, -0.1)]
     return {
@@ -32,7 +34,7 @@ def carre(lon: float, lat: float) -> dict:
 
 
 @pytest.fixture
-def contours() -> dict[str, dict]:
+def contours() -> dict[str, dict[str, Any]]:
     """Le contour des quatre communes de test."""
     return {
         "75056": carre(2.34, 48.86),
@@ -43,7 +45,7 @@ def contours() -> dict[str, dict]:
 
 
 @pytest.fixture
-def contours_departements() -> dict[str, dict]:
+def contours_departements() -> dict[str, dict[str, Any]]:
     """Le contour des départements de test."""
     return {
         "75": {**carre(2.34, 48.86), "nom": "Paris"},

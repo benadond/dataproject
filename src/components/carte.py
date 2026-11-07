@@ -388,7 +388,7 @@ class CouleursSelonZoom(MacroElement):
 
 def ajouter_communes(
     carte: folium.Map,
-    geojson: dict,
+    geojson: dict[str, Any],
     departements: dict[str, dict[str, str]],
 ) -> folium.GeoJson:
     """Ajoute les contours colorés et leur infobulle à la carte."""

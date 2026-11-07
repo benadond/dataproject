@@ -1,5 +1,7 @@
 """Tests des composants de src/components/."""
 
+from typing import Any
+
 import pandas as pd
 import pytest
 from dash import dcc
@@ -33,7 +35,7 @@ from src.utils.common_functions import morts_par_mois
 
 
 def test_carte(
-    communes: pd.DataFrame, contours: dict[str, dict]
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
     """La carte vise la France, avec les contours et une légende titrée."""
     carte = creer_carte(communes, contours)
@@ -45,7 +47,7 @@ def test_carte(
 
 
 def test_carte_recentree(
-    communes: pd.DataFrame, contours: dict[str, dict]
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
     """Recentrée, la carte vise le milieu des communes affichées."""
     carte = creer_carte(communes.iloc[[1, 3]], contours, recentrer=True)
@@ -54,7 +56,9 @@ def test_carte_recentree(
     assert carte.options["zoom"] == ZOOM_DEPARTEMENT
 
 
-def test_contours(communes: pd.DataFrame, contours: dict[str, dict]) -> None:
+def test_contours(
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
+) -> None:
     """Un contour par commune, avec ce qu'affiche l'infobulle."""
     geojson = creer_contours(communes, contours)
     assert len(geojson["features"]) == 4
@@ -85,7 +89,7 @@ def test_dictionnaire_departements(communes: pd.DataFrame) -> None:
 
 
 def test_contours_couleur_departement(
-    communes: pd.DataFrame, contours: dict[str, dict]
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
     """Deux communes d'un même département partagent le style de leur
     département dans le dictionnaire JavaScript."""
@@ -104,7 +108,7 @@ def test_contours_couleur_departement(
 
 
 def test_carte_detail_au_zoom(
-    communes: pd.DataFrame, contours: dict[str, dict]
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
     """À partir de ZOOM_DETAIL, la carte passe aux couleurs des communes."""
     page = creer_carte(communes, contours).get_root().render()
@@ -113,7 +117,7 @@ def test_carte_detail_au_zoom(
 
 
 def test_contours_absents(
-    communes: pd.DataFrame, contours: dict[str, dict]
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
     """Une commune sans contour connu est simplement laissée de côté."""
     del contours["50129"]
@@ -153,7 +157,7 @@ def test_morts_par_annee(soldats: pd.DataFrame) -> None:
 def test_graphiques_vides(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
-    contours: dict[str, dict],
+    contours: dict[str, dict[str, Any]],
 ) -> None:
     """Un filtre qui ne garde aucune commune ne fait pas planter."""
     aucune = communes.iloc[0:0]
@@ -216,7 +220,7 @@ def test_filtres_tries() -> None:
         if isinstance(enfant, dcc.Dropdown)
         and getattr(enfant, "id", None) == ID_DEPARTEMENTS
     )
-    options = menu.to_plotly_json()["props"]["options"]
+    options = getattr(menu, "options", [])
     assert [option["label"] for option in options] == ["01", "02", "10"]
 
 
@@ -259,7 +263,7 @@ def test_couleurs_par_mois() -> None:
 def test_carte_avec_animation(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
-    contours: dict[str, dict],
+    contours: dict[str, dict[str, Any]],
 ) -> None:
     """Avec les morts de chaque mois, la carte reçoit le panneau de lecture,
     d'août 1914 à décembre 1919."""
@@ -274,7 +278,7 @@ def test_carte_avec_animation(
 
 
 def test_carte_sans_animation(
-    communes: pd.DataFrame, contours: dict[str, dict]
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
     """Sans les morts de chaque mois, la carte reste celle du bilan."""
     page = creer_carte(communes, contours).get_root().render()

@@ -1,7 +1,7 @@
 """Tests de la page Comparaison src/pages/comparaison/layout.py."""
 
 from collections.abc import Callable
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 import pytest
@@ -88,7 +88,7 @@ def test_graphique_dans_un_cadre() -> None:
     oublie sa classe : la hauteur vient donc d'un cadre autour de lui,
     sans quoi le graphique déborde sur les suivants."""
     cadre = creer_graphique("histogramme")
-    assert cadre.to_plotly_json()["props"]["className"] == "graphique"
+    assert getattr(cadre, "className", None) == "graphique"
     assert cadre.children.id == "histogramme"
     assert cadre.children.style == {"height": "100%"}
 
@@ -112,7 +112,7 @@ def fixture_mettre_a_jour(
     for entry in app.callback_map.values():
         cb = entry["callback"].__wrapped__
         if cb.__name__ == "mettre_a_jour":
-            return cb
+            return cast(Callable[..., tuple[Any, ...]], cb)
     raise RuntimeError("Callback mettre_a_jour introuvable")
 
 
@@ -131,7 +131,7 @@ def fixture_mettre_a_jour_face_a_face(
     for entry in app.callback_map.values():
         cb = entry["callback"].__wrapped__
         if cb.__name__ == "mettre_a_jour_face_a_face":
-            return cb
+            return cast(Callable[..., tuple[Any, ...]], cb)
     raise RuntimeError("Callback mettre_a_jour_face_a_face introuvable")
 
 
