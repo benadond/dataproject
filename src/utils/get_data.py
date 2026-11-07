@@ -57,6 +57,9 @@ def get_data() -> None:
     telecharger_fichier(config.CASSINI_URL, config.CASSINI_FILE)
     telecharger_archives(config.INSEE_URLS, config.INSEE_DIR)
     telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
+    telecharger_fichier(
+        config.CONTOURS_DEPARTEMENTS_URL, config.CONTOURS_DEPARTEMENTS_FILE
+    )
 
 if __name__ == "__main__":
     get_data()

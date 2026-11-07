@@ -112,6 +112,54 @@ def lire_contours(
     }
 
 
+def lire_contours_departements(
+    chemin: Path = config.CONTOURS_DEPARTEMENTS_FILE,
+) -> dict[str, dict[str, Any]]:
+    """Lit les contours des départements avec coordonnées à 3 décimales.
+
+    Normalise les codes départements (retrait du zéro initial) et fusionne
+    les composantes du Rhône (69D et 69M) en un MultiPolygon unifié (code 69).
+
+    Args:
+        chemin (Path): Chemin vers le GeoJSON compressé des départements.
+
+    Returns:
+        dict[str, dict[str, Any]]: Contours par code département.
+    """
+    with gzip.open(chemin, "rt", encoding="utf8") as fichier:
+        geojson = json.load(fichier)
+
+    contours: dict[str, dict[str, Any]] = {}
+    for feature in geojson["features"]:
+        code = str(feature["properties"]["code"])
+        if code.startswith("0") and len(code) == 2 and code[1].isdigit():
+            code = code[1]
+        elif code in ("69D", "69M"):
+            code = "69"
+
+        geom = simplifier_coordonnees(feature["geometry"])
+        if code in contours:
+            existante = contours[code]
+            c1 = (
+                existante["coordinates"]
+                if existante["type"] == "MultiPolygon"
+                else [existante["coordinates"]]
+            )
+            c2 = (
+                geom["coordinates"]
+                if geom["type"] == "MultiPolygon"
+                else [geom["coordinates"]]
+            )
+            contours[code] = {
+                "type": "MultiPolygon",
+                "coordinates": c1 + c2,
+            }
+        else:
+            contours[code] = geom
+
+    return contours
+
+
 def filtrer_communes(
     communes: pd.DataFrame,
     departements: list[str],

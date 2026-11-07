@@ -1,5 +1,9 @@
 """Tests du filtrage et des calculs de src/utils/common_functions.py."""
 
+import gzip
+import json
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -7,6 +11,7 @@ import config
 from src.utils.common_functions import (
     filtrer_communes,
     filtrer_morts,
+    lire_contours_departements,
     liste_des_mois,
     morts_par_annee,
     morts_par_mois,
@@ -211,3 +216,53 @@ def test_ruralite_par_departement_vide(communes: pd.DataFrame) -> None:
     assert resultat.empty
     assert len(resultat.columns) == 6
     assert {"part_rurale", "taux", "pop_rurale"}.issubset(resultat.columns)
+
+
+def test_lire_contours_departements(tmp_path: Path) -> None:
+    """Les codes sont normalisés et 69D/69M fusionnés en MultiPolygon."""
+    geojson_simule = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "properties": {"code": "01", "nom": "Ain"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[5.0, 46.0], [5.1, 46.0], [5.0, 46.0]]],
+                },
+            },
+            {
+                "properties": {"code": "69D", "nom": "Rhône"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[4.5, 45.7], [4.6, 45.7], [4.5, 45.7]]],
+                },
+            },
+            {
+                "properties": {"code": "69M", "nom": "Lyon"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[4.8, 45.7], [4.9, 45.7], [4.8, 45.7]]],
+                },
+            },
+            {
+                "properties": {"code": "2A", "nom": "Corse-du-Sud"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[8.7, 41.9], [8.8, 41.9], [8.7, 41.9]]],
+                },
+            },
+        ],
+    }
+    chemin = Path(str(tmp_path)) / "deps.geojson.gz"
+    with gzip.open(chemin, "wt", encoding="utf8") as f:
+        json.dump(geojson_simule, f)
+
+    contours = lire_contours_departements(chemin)
+    assert "1" in contours
+    assert "01" not in contours
+    assert "2A" in contours
+    assert "69" in contours
+    assert "69D" not in contours
+    assert "69M" not in contours
+    assert contours["69"]["type"] == "MultiPolygon"
+    assert len(contours["69"]["coordinates"]) == 2
