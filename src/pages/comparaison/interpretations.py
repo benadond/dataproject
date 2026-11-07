@@ -77,13 +77,13 @@ MORTS_1914_AOUT_DEC: int = compter_morts_1914_aout_dec()
 
 TEXTE_CARTE_FIXE = (
     "Les taux les plus élevés se trouvent dans l'Ouest (Bretagne, Mayenne) "
-    "et le Massif central (Lozère, Creuse), tandis que l'agglomération "
-    "parisienne (75, 92, 93, 94) et le littoral méditerranéen enregistrent "
-    "des pertes moindres. La ruralité explique une grande partie de ces "
-    "disparités (corrélation de 0,65 avec la part de population rurale), "
-    "sans tout résumer. L'infanterie, la plus exposée, a surtout recruté "
-    "parmi les paysans, alors que des ouvriers d'usine étaient affectés à "
-    "l'arrière pour l'effort de guerre."
+    "et le Massif central et ses bordures (Lozère, Ardèche), tandis que "
+    "l'agglomération parisienne (75, 92, 93, 94) et le littoral "
+    "méditerranéen enregistrent des pertes moindres. La ruralité explique "
+    "une grande partie de ces disparités (corrélation de 0,65 avec la part "
+    "de population rurale), sans tout résumer. L'infanterie, la plus "
+    "exposée, a surtout recruté parmi les paysans, alors que des ouvriers "
+    "d'usine étaient affectés à l'arrière pour l'effort de guerre."
 )
 
 TEXTE_HISTOGRAMME_FIXE = (

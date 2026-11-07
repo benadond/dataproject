@@ -537,8 +537,9 @@ def interpreter_face_a_face(
     paragraphes.append(
         html.P(
             "La part rurale explique une large part des disparités "
-            "d'exposition aux combats, sans épuiser la variété des parcours "
-            "régimentaires et des engagements locaux."
+            "d'exposition aux combats, mais l'écart est en partie dû au biais "
+            "naissance/résidence (un Lozérien installé à Paris est compté "
+            "en Lozère)."
         )
     )
     return paragraphes
