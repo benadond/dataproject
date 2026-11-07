@@ -8,7 +8,10 @@ import pytest
 from dash import Dash
 
 import config
-from src.components.filtres import VALEUR_EXCLURE
+from src.components.filtres import (
+    MODE_COMMUNES,
+    VALEUR_EXCLURE,
+)
 from src.pages.comparaison.layout import (
     creer_graphique,
     creer_page,
@@ -61,6 +64,7 @@ def test_creer_page(communes: pd.DataFrame) -> None:
         if not identifiant.startswith("filtre-")
     ] == [
         "resume",
+        "note-carte",
         "carte",
         "obs-carte",
         "histogramme",
@@ -94,10 +98,13 @@ def fixture_mettre_a_jour(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
     contours: dict[str, dict[str, Any]],
+    contours_departements: dict[str, dict[str, Any]],
 ) -> Callable[..., tuple[Any, ...]]:
     """Le callback de la page, appelé sans lancer le serveur."""
     app = Dash(__name__)
-    enregistrer_callbacks(app, communes, soldats, contours)
+    enregistrer_callbacks(
+        app, communes, soldats, contours, contours_departements
+    )
     callback = next(iter(app.callback_map.values()))["callback"]
     # Dash enveloppe la fonction : __wrapped__ est celle qu'on a écrite
     return callback.__wrapped__
@@ -112,9 +119,13 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
         barres,
         ruralite,
         annees,
-        *observations,
+        obs_carte,
+        obs_hist,
+        obs_barres,
+        obs_ruralite,
+        obs_annees,
+        note_carte,
     ) = mettre_a_jour(None, TOUTES, EXCLURE)
-    obs_carte, obs_hist, obs_barres, obs_ruralite, obs_annees = observations
     assert texte(resume).startswith("Dans les 3 communes retenues, 71 370")
     assert "Paris" in carte
     assert "Strasbourg" not in carte
@@ -131,6 +142,7 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
     assert "Écart entre « Moins de 500 hab. »" in texte(obs_barres)
     assert "Coefficient de corrélation" in texte(obs_ruralite)
     assert "Année la plus meurtrière" in texte(obs_annees)
+    assert note_carte == ""
 
 
 def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
@@ -140,13 +152,15 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
         resume,
         carte,
         histogramme,
-        *_,
+        _barres,
+        _ruralite,
         annees,
         obs_carte,
-        _,
-        _,
+        _obs_hist,
+        _obs_barres,
         obs_ruralite,
-        _,
+        _obs_annees,
+        note_carte,
     ) = mettre_a_jour(["50"], TOUTES, EXCLURE)
     assert texte(resume).startswith("Dans les 1 communes retenues, 1 350")
     assert "center: [49.64, -1.62]" in carte
@@ -155,6 +169,7 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
     assert list(annees.data[0].y) == [0, 2, 0, 0, 0, 0]
     assert "morts pour 1 000 habitants" in texte(obs_carte)
     assert "Département 50" in texte(obs_ruralite)
+    assert note_carte == ""
 
 
 def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
@@ -167,7 +182,7 @@ def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
         ruralite,
         annees,
         *_,
-    ) = mettre_a_jour(None, ["Moins de 500 hab."], EXCLURE)
+    ) = mettre_a_jour(None, ["Moins de 500 hab."], EXCLURE, MODE_COMMUNES)
     assert texte(resume).startswith("Dans les 1 communes retenues, 20 ")
     assert "Abergement" in carte
     assert "Paris" not in carte
@@ -176,6 +191,14 @@ def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
     assert len(ruralite.data[0].x) == 3
     # Le seul soldat de L'Abergement n'a pas d'année de décès
     assert list(annees.data[0].y) == [0, 0, 0, 0, 0, 0]
+
+
+def test_mettre_a_jour_mode_communes_france(
+    mettre_a_jour: Callable[..., Any],
+) -> None:
+    """En mode Communes sur toute la France, une note prévient du délai."""
+    *_, note_carte = mettre_a_jour(None, TOUTES, EXCLURE, MODE_COMMUNES)
+    assert "33 000 communes" in note_carte
 
 
 def test_mettre_a_jour_aucune_tranche(
@@ -189,9 +212,13 @@ def test_mettre_a_jour_aucune_tranche(
         _,
         _,
         annees,
-        *obs_vides,
+        obs_carte,
+        obs_hist,
+        obs_barres,
+        obs_ruralite,
+        obs_annees,
+        note_carte,
     ) = mettre_a_jour(None, [], EXCLURE)
-    obs_carte, obs_hist, obs_barres, obs_ruralite, obs_annees = obs_vides
     assert texte(resume).startswith("Dans les 0 communes retenues, 0 ")
     assert "Paris" not in carte
     assert sum(annees.data[0].y) == 0
@@ -200,3 +227,4 @@ def test_mettre_a_jour_aucune_tranche(
     assert "Écart entre « Moins de 500 hab. »" in texte(obs_barres)
     assert texte(obs_ruralite) != ""
     assert texte(obs_annees) == "Aucun soldat dans la sélection."
+    assert note_carte == ""

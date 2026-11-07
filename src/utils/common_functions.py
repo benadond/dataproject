@@ -112,6 +112,53 @@ def lire_contours(
     }
 
 
+def _normaliser_code_departement(code: str) -> str:
+    """Normalise le code département (ex. « 01 » -> « 1 », 69D/69M -> 69).
+
+    Args:
+        code (str): Code département brut issu du GeoJSON.
+
+    Returns:
+        str: Code département normalisé.
+    """
+    if code.startswith("0") and len(code) == 2 and code[1].isdigit():
+        return code[1]
+    if code in ("69D", "69M"):
+        return "69"
+    return code
+
+
+def _fusionner_geometrie_departement(
+    existante: dict[str, Any], nouvelle: dict[str, Any], code: str
+) -> dict[str, Any]:
+    """Fusionne deux géométries d'un département en un MultiPolygon.
+
+    Args:
+        existante (dict[str, Any]): Première géométrie enregistrée.
+        nouvelle (dict[str, Any]): Seconde géométrie à agréger.
+        code (str): Code normalisé du département.
+
+    Returns:
+        dict[str, Any]: Géométrie fusionnée sous forme de MultiPolygon.
+    """
+    c1 = (
+        existante["coordinates"]
+        if existante.get("type") == "MultiPolygon"
+        else [existante["coordinates"]]
+    )
+    c2 = (
+        nouvelle["coordinates"]
+        if nouvelle.get("type") == "MultiPolygon"
+        else [nouvelle["coordinates"]]
+    )
+    nom = existante.get("nom") or nouvelle.get("nom", "")
+    return {
+        "type": "MultiPolygon",
+        "coordinates": c1 + c2,
+        "nom": "Rhône" if code == "69" else nom,
+    }
+
+
 def lire_contours_departements(
     chemin: Path = config.CONTOURS_DEPARTEMENTS_FILE,
 ) -> dict[str, dict[str, Any]]:
@@ -131,29 +178,13 @@ def lire_contours_departements(
 
     contours: dict[str, dict[str, Any]] = {}
     for feature in geojson["features"]:
-        code = str(feature["properties"]["code"])
-        if code.startswith("0") and len(code) == 2 and code[1].isdigit():
-            code = code[1]
-        elif code in ("69D", "69M"):
-            code = "69"
-
+        code = _normaliser_code_departement(str(feature["properties"]["code"]))
         geom = simplifier_coordonnees(feature["geometry"])
+        geom["nom"] = str(feature["properties"].get("nom", ""))
         if code in contours:
-            existante = contours[code]
-            c1 = (
-                existante["coordinates"]
-                if existante["type"] == "MultiPolygon"
-                else [existante["coordinates"]]
+            contours[code] = _fusionner_geometrie_departement(
+                contours[code], geom, code
             )
-            c2 = (
-                geom["coordinates"]
-                if geom["type"] == "MultiPolygon"
-                else [geom["coordinates"]]
-            )
-            contours[code] = {
-                "type": "MultiPolygon",
-                "coordinates": c1 + c2,
-            }
         else:
             contours[code] = geom
 

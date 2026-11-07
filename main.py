@@ -27,6 +27,7 @@ from src.utils.clean_data import clean_data
 from src.utils.common_functions import (
     colonnes_table,
     lire_contours,
+    lire_contours_departements,
     lire_table,
 )
 from src.utils.get_data import get_data, telecharger_fichier
@@ -54,6 +55,10 @@ def preparer_donnees() -> None:
         # Les contours sont arrivés après la base : on les télécharge aussi
         # quand la base existe déjà pour afficher la carte folium
         telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
+        telecharger_fichier(
+            config.CONTOURS_DEPARTEMENTS_URL,
+            config.CONTOURS_DEPARTEMENTS_FILE,
+        )
     except Exception as erreur:
         LOGGER.error("Erreur lors de la préparation des données : %s", erreur)
         raise
@@ -89,15 +94,17 @@ def creer_app(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
     contours: dict[str, dict[str, Any]],
+    contours_departements: dict[str, dict[str, Any]] | None = None,
 ) -> Dash:
-    """Crée l'application Dash à partir des communes, des soldats et des
-    contours des communes.
+    """Crée l'application Dash avec ses données et ses contours.
 
     Args:
         communes (pd.DataFrame): Données agrégées par commune.
         soldats (pd.DataFrame): Données individuelles des soldats.
         contours (dict[str, dict[str, Any]]): Contours géographiques des
             communes.
+        contours_departements (dict[str, dict[str, Any]] | None): Contours
+            des départements pour l'affichage rapide.
 
     Returns:
         Dash: Instance de l'application Dash configurée.
@@ -166,7 +173,9 @@ def creer_app(
             ]
         return [creer_navbar(""), creer_page_introuvable()]
 
-    enregistrer_callbacks_comparaison(app, communes, soldats, contours)
+    enregistrer_callbacks_comparaison(
+        app, communes, soldats, contours, contours_departements
+    )
     return app
 
 
@@ -201,13 +210,18 @@ def main() -> None:
     communes = lire_table(config.TABLE_COMMUNES)
     soldats = lire_table(config.TABLE_CLEANED)
     contours = lire_contours()
+    contours_departements = (
+        lire_contours_departements()
+        if config.CONTOURS_DEPARTEMENTS_FILE.exists()
+        else {}
+    )
     url = f"http://{config.HOST}:{config.PORT}"
     print(f"Dashboard disponible sur {url} (Ctrl+C pour arrêter)")
     # En mode debug, le rechargeur relance le script : on n'ouvre
     # le navigateur qu'une fois, depuis le processus parent
     if not os.environ.get("WERKZEUG_RUN_MAIN"):
         threading.Timer(1, ouvrir_navigateur, args=[url]).start()
-    creer_app(communes, soldats, contours).run(
+    creer_app(communes, soldats, contours, contours_departements).run(
         host=config.HOST, port=config.PORT, debug=config.DEBUG
     )
 

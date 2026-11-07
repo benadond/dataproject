@@ -1,5 +1,7 @@
-"""Carte des contours des communes, colorés selon le taux de morts de
-leur département, puis de chaque commune quand on zoome."""
+"""Carte des contours des communes ou des départements, colorés selon le
+taux de morts pour 1 000 habitants."""
+
+from typing import Any
 
 import branca.colormap
 import folium
@@ -91,8 +93,8 @@ def dictionnaire_departements(
 
 
 def creer_contours(
-    communes: pd.DataFrame, contours: dict[str, dict]
-) -> dict:
+    communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
+) -> dict[str, Any]:
     """Assemble le GeoJSON des communes affichées, avec ce qu'on montre
     au survol et leurs deux couleurs : celle du taux de leur département,
     pour lire la France département par département, et celle de leur
@@ -121,44 +123,191 @@ def creer_contours(
     return {"type": "FeatureCollection", "features": elements}
 
 
+def creer_contours_departements(
+    communes: pd.DataFrame,
+    contours_deps: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    """Assemble le GeoJSON des départements avec population, morts et taux.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées.
+        contours_deps (dict[str, dict[str, Any]]): Contours départementaux.
+
+    Returns:
+        dict[str, Any]: FeatureCollection GeoJSON des départements.
+    """
+    if communes.empty:
+        return {"type": "FeatureCollection", "features": []}
+
+    totaux = communes.groupby("departement")[["pop_1911", "morts"]].sum()
+    totaux["taux"] = 1000.0 * totaux["morts"] / totaux["pop_1911"]
+
+    features: list[dict[str, Any]] = []
+    for dep, row in totaux.iterrows():
+        dep_str = str(dep)
+        if dep_str in contours_deps:
+            geom = contours_deps[dep_str]
+            nom_dep = geom.get("nom") or dep_str
+            pop_val = int(row["pop_1911"])
+            morts_val = int(row["morts"])
+            taux_val = float(row["taux"])
+            features.append(
+                {
+                    "type": "Feature",
+                    "geometry": geom,
+                    "properties": {
+                        "nom": nom_dep,
+                        "departement": dep_str,
+                        "pop_1911": separer_milliers(pop_val),
+                        "morts": separer_milliers(morts_val),
+                        "taux": f"{taux_val:.1f}",
+                        "couleur": couleur(taux_val),
+                    },
+                }
+            )
+    return {"type": "FeatureCollection", "features": features}
+
+
+def ajouter_departements(
+    carte: folium.Map,
+    geojson: dict[str, Any],
+) -> folium.GeoJson:
+    """Ajoute les contours départementaux et leur infobulle à la carte.
+
+    Args:
+        carte (folium.Map): Carte folium cible.
+        geojson (dict[str, Any]): FeatureCollection GeoJSON des départements.
+
+    Returns:
+        folium.GeoJson: Calque GeoJSON ajouté à la carte.
+    """
+    calque = folium.GeoJson(
+        geojson,
+        style_function=lambda feature: {
+            "fillColor": feature["properties"]["couleur"],
+            "fillOpacity": 0.85,
+            "color": "#ffffff",
+            "weight": 1.0,
+        },
+        highlight_function=lambda _: {"color": "#1c2431", "weight": 2.5},
+        tooltip=folium.GeoJsonTooltip(
+            fields=["nom", "departement", "pop_1911", "morts", "taux"],
+            aliases=[
+                "Département :",
+                "Code :",
+                "Population en 1911 :",
+                "Morts pour la France :",
+                "Morts pour 1 000 hab. :",
+            ],
+            style=STYLE_INFOBULLE,
+        ),
+    )
+    calque.add_to(carte)
+    return calque
+
+
+def _calculer_cadrage(
+    communes: pd.DataFrame, recentrer: bool
+) -> tuple[dict[str, float], int]:
+    """Détermine le centre et le zoom de départ de la carte.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées.
+        recentrer (bool): Vrai pour recentrer sur la sélection.
+
+    Returns:
+        tuple[dict[str, float], int]: Coordonnées du centre et niveau de zoom.
+    """
+    if recentrer and not communes.empty:
+        return {
+            "lat": float(communes["lat"].mean()),
+            "lon": float(communes["lon"].mean()),
+        }, ZOOM_DEPARTEMENT
+    return CENTRE_FRANCE, ZOOM_FRANCE
+
+
+def _ajouter_calque_carte(
+    carte: folium.Map,
+    communes: pd.DataFrame,
+    contours: dict[str, dict[str, Any]],
+    mode_detail: str,
+    contours_departements: dict[str, dict[str, Any]] | None,
+) -> folium.GeoJson | None:
+    """Ajoute le calque départemental ou communal selon le mode de détail.
+
+    Args:
+        carte (folium.Map): Instance folium de la carte.
+        communes (pd.DataFrame): Communes sélectionnées.
+        contours (dict[str, dict[str, Any]]): Contours des communes.
+        mode_detail (str): « departements » ou « communes ».
+        contours_departements (dict[str, dict[str, Any]] | None): Contours
+            des départements.
+
+    Returns:
+        folium.GeoJson | None: Calque GeoJSON ajouté ou None si vide.
+    """
+    if mode_detail == "departements" and contours_departements:
+        geojson_deps = creer_contours_departements(
+            communes, contours_departements
+        )
+        if geojson_deps["features"]:
+            return ajouter_departements(carte, geojson_deps)
+        return None
+
+    geojson = creer_contours(communes, contours)
+    if geojson["features"]:
+        departements = dictionnaire_departements(communes)
+        return ajouter_communes(carte, geojson, departements)
+    return None
+
+
+# pylint: disable=too-many-arguments,too-many-positional-arguments
 def creer_carte(
     communes: pd.DataFrame,
-    contours: dict[str, dict],
+    contours: dict[str, dict[str, Any]],
     recentrer: bool = False,
     morts_du_mois: pd.DataFrame | None = None,
+    mode_detail: str = "departements",
+    contours_departements: dict[str, dict[str, Any]] | None = None,
 ) -> folium.Map:
-    """Dessine le contour de chaque commune, coloré selon le taux de morts
-    de son département, ou selon le sien à partir de ZOOM_DETAIL.
+    """Dessine la carte en mode départements ou communes.
 
-    Avec recentrer, la carte se centre sur les communes affichées, par
-    exemple celles du département choisi. Avec morts_du_mois (le tableau
-    de morts_par_mois), la carte reçoit un bouton lecture qui la colore
-    mois après mois.
+    En mode « départements », la carte affiche les contours départementaux
+    allégés. En mode « communes », elle affiche le contour communal complet.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées.
+        contours (dict[str, dict[str, Any]]): Contours des communes.
+        recentrer (bool): Recentrer la carte sur les communes choisies.
+        morts_du_mois (pd.DataFrame | None): Tableau mensuel pour l'animation.
+        mode_detail (str): « departements » ou « communes ».
+        contours_departements (dict[str, dict[str, Any]] | None): Contours
+            des départements.
+
+    Returns:
+        folium.Map: Carte interactive folium générée.
     """
-    centre, zoom = CENTRE_FRANCE, ZOOM_FRANCE
-    if recentrer and not communes.empty:
-        centre = {"lat": communes["lat"].mean(), "lon": communes["lon"].mean()}
-        zoom = ZOOM_DEPARTEMENT
+    centre, zoom = _calculer_cadrage(communes, recentrer)
     carte = folium.Map(
         location=[centre["lat"], centre["lon"]],
         zoom_start=zoom,
         # Les fonds CartoDB demandent désormais une clé API ; ce fond gris
         # d'Esri n'en demande pas et laisse ressortir les couleurs
         tiles="Esri.WorldGrayCanvas",
-        # Le canvas dessine les 35 000 communes bien plus vite que le SVG
+        # Le canvas dessine les polygones bien plus vite que le SVG
         prefer_canvas=True,
     )
-    geojson = creer_contours(communes, contours)
-    # Sans commune, folium refuse une infobulle sur des champs absents
-    if geojson["features"]:
-        departements = dictionnaire_departements(communes)
-        communes_dessinees = ajouter_communes(
-            carte, geojson, departements
-        )
-        if morts_du_mois is not None and not morts_du_mois.empty:
-            AnimationMensuelle(
-                carte, communes_dessinees, morts_du_mois
-            ).add_to(carte)
+
+    calque = _ajouter_calque_carte(
+        carte, communes, contours, mode_detail, contours_departements
+    )
+    if (
+        calque is not None
+        and morts_du_mois is not None
+        and not morts_du_mois.empty
+    ):
+        AnimationMensuelle(carte, calque, morts_du_mois).add_to(carte)
+
     legende = branca.colormap.StepColormap(
         PALETTE,
         index=list(range(0, TAUX_MAX + 1, PAS)),

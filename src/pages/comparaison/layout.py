@@ -14,7 +14,10 @@ from src.components.carte import creer_carte
 from src.components.filtres import (
     ID_ANNEXEES,
     ID_DEPARTEMENTS,
+    ID_DETAIL_CARTE,
     ID_TRANCHES,
+    MODE_COMMUNES,
+    MODE_DEPARTEMENTS,
     VALEUR_EXCLURE,
     creer_filtres,
 )
@@ -38,12 +41,14 @@ from src.pages.comparaison.interpretations import (
 from src.utils.common_functions import (
     filtrer_communes,
     filtrer_morts,
+    lire_contours_departements,
     morts_par_mois,
     taux_global,
 )
 
 ID_RESUME = "resume"
 ID_CARTE = "carte"
+ID_NOTE_CARTE = "note-carte"
 ID_HISTOGRAMME = "histogramme"
 ID_BARRES_TRANCHES = "barres-tranches"
 ID_RURALITE = "ruralite"
@@ -162,17 +167,27 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
                     html.P(id=ID_RESUME, className="resume"),
                     creer_panneau(
                         "Le tribut de chaque département",
-                        "Vue de loin, chaque commune prend la couleur du taux "
-                        "de son département ; zoomez pour voir celle de son "
-                        "propre taux. Survolez une commune pour ses chiffres. "
-                        "Le bouton ▶, en bas à gauche, rejoue la guerre mois "
-                        "par mois, d'août 1914 à décembre 1919.",
-                        dcc.Loading(
-                            # Folium génère un document HTML complet qui doit
-                            # être isolé dans une iframe
-                            html.Iframe(id=ID_CARTE, className="carte"),
-                            color="#a3201d",
-                            type="dot",
+                        "La carte affiche par défaut les départements pour "
+                        "un chargement rapide ; choisissez le mode "
+                        "« Communes » pour le niveau communal. Survolez un "
+                        "territoire pour ses chiffres. Le bouton ▶, en bas "
+                        "à gauche, rejoue la guerre mois par mois.",
+                        html.Div(
+                            [
+                                html.P(
+                                    id=ID_NOTE_CARTE,
+                                    className="note-chargement",
+                                ),
+                                dcc.Loading(
+                                    # Folium génère un document HTML complet
+                                    # qui doit être isolé dans une iframe
+                                    html.Iframe(
+                                        id=ID_CARTE, className="carte"
+                                    ),
+                                    color="#a3201d",
+                                    type="dot",
+                                ),
+                            ]
                         ),
                         observation=creer_observation(
                             TEXTE_CARTE_FIXE,
@@ -234,6 +249,7 @@ def enregistrer_callbacks(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
     contours: dict[str, dict[str, Any]],
+    contours_departements: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     """Enregistre le callback de mise à jour des graphiques et du résumé.
 
@@ -242,14 +258,23 @@ def enregistrer_callbacks(
         communes (pd.DataFrame): Table des communes de référence.
         soldats (pd.DataFrame): Table des soldats nettoyée.
         contours (dict[str, dict[str, Any]]): Contours GeoJSON par code INSEE.
+        contours_departements (dict[str, dict[str, Any]] | None): Contours
+            des départements.
 
     Returns:
         None: Aucune valeur renvoyée.
     """
+    if contours_departements is None:
+        if config.CONTOURS_DEPARTEMENTS_FILE.exists():
+            contours_departements = lire_contours_departements()
+        else:
+            contours_departements = {}
+
     toutes_les_tranches = list(config.TRANCHES_POPULATION)
 
     @lru_cache(maxsize=32)
     def generer_carte_html(
+        mode_detail: str,
         deps_tuple: tuple[str, ...],
         tranches_tuple: tuple[str, ...],
         exclure: bool,
@@ -257,6 +282,7 @@ def enregistrer_callbacks(
         """Génère le rendu HTML de la carte folium avec mise en cache.
 
         Args:
+            mode_detail (str): « departements » ou « communes ».
             deps_tuple (tuple[str, ...]): Départements sélectionnés triés.
             tranches_tuple (tuple[str, ...]): Tranches de population triées.
             exclure (bool): Vrai pour exclure l'Alsace-Moselle.
@@ -274,13 +300,17 @@ def enregistrer_callbacks(
                 contours,
                 recentrer=bool(deps),
                 morts_du_mois=morts_par_mois(mrts, sel),
+                mode_detail=mode_detail,
+                contours_departements=contours_departements,
             )
             .get_root()
             .render()
         )
 
-    # Pré-chauffe le cache au démarrage sur les filtres par défaut
-    generer_carte_html((), tuple(sorted(toutes_les_tranches)), True)
+    # Pré-chauffe le cache au démarrage sur les deux vues par défaut
+    tranches_defaut = tuple(sorted(toutes_les_tranches))
+    generer_carte_html(MODE_DEPARTEMENTS, (), tranches_defaut, True)
+    generer_carte_html(MODE_COMMUNES, (), tranches_defaut, True)
 
     @app.callback(
         [
@@ -307,17 +337,20 @@ def enregistrer_callbacks(
                 component_property="children",
             ),
             Output(component_id=ID_OBS_ANNEES, component_property="children"),
+            Output(component_id=ID_NOTE_CARTE, component_property="children"),
         ],
         [
             Input(component_id=ID_DEPARTEMENTS, component_property="value"),
             Input(component_id=ID_TRANCHES, component_property="value"),
             Input(component_id=ID_ANNEXEES, component_property="value"),
+            Input(component_id=ID_DETAIL_CARTE, component_property="value"),
         ],
     )
     def mettre_a_jour(
         departements: list[str] | None,
         tranches: list[str],
         annexees: list[str],
+        mode_detail: str | None = MODE_DEPARTEMENTS,
     ) -> list[Any]:
         """Met à jour le résumé et les graphiques selon les filtres.
 
@@ -325,12 +358,14 @@ def enregistrer_callbacks(
             departements (list[str] | None): Liste des départements choisis.
             tranches (list[str]): Liste des tranches de taille sélectionnées.
             annexees (list[str]): Options d'exclusion des annexées.
+            mode_detail (str | None): Niveau de détail (départements/communes).
 
         Returns:
             list[Any]: Nouveaux contenus pour le résumé et les graphiques.
         """
         # Le composant dcc.Dropdown renvoie None tant qu'aucun choix n'est fait
         departements = departements or []
+        mode = mode_detail or MODE_DEPARTEMENTS
         exclure_annexees = VALEUR_EXCLURE in annexees
         selection = filtrer_communes(
             communes, departements, tranches, exclure_annexees
@@ -347,17 +382,17 @@ def enregistrer_callbacks(
         )
         taux_nat = taux_global(france)
         carte_html = generer_carte_html(
+            mode,
             tuple(sorted(departements)),
             tuple(sorted(tranches)),
             exclure_annexees,
         )
-        obs_carte = interpreter_carte(
-            selection, taux_nat, departements, france
-        )
-        obs_hist = interpreter_histogramme(selection, taux_nat)
-        obs_barres = interpreter_barres_tranches(toutes_tailles)
-        obs_ruralite = interpreter_ruralite(toutes_tailles)
-        obs_annees = interpreter_morts_par_annee(morts)
+        note_carte = ""
+        if mode == MODE_COMMUNES and not departements:
+            note_carte = (
+                "Affichage de 33 000 communes : le chargement peut "
+                "prendre quelques secondes."
+            )
         return [
             resumer(selection),
             carte_html,
@@ -365,9 +400,10 @@ def enregistrer_callbacks(
             creer_barres_tranches(toutes_tailles),
             creer_ruralite(toutes_tailles),
             creer_morts_par_annee(morts),
-            obs_carte,
-            obs_hist,
-            obs_barres,
-            obs_ruralite,
-            obs_annees,
+            interpreter_carte(selection, taux_nat, departements, france),
+            interpreter_histogramme(selection, taux_nat),
+            interpreter_barres_tranches(toutes_tailles),
+            interpreter_ruralite(toutes_tailles),
+            interpreter_morts_par_annee(morts),
+            note_carte,
         ]

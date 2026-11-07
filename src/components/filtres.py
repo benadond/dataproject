@@ -7,6 +7,9 @@ import config
 ID_DEPARTEMENTS = "filtre-departements"
 ID_TRANCHES = "filtre-tranches"
 ID_ANNEXEES = "filtre-annexees"
+ID_DETAIL_CARTE = "filtre-detail-carte"
+MODE_DEPARTEMENTS = "departements"
+MODE_COMMUNES = "communes"
 VALEUR_EXCLURE = "exclure"
 
 
@@ -16,11 +19,30 @@ def libelle_departement(code: str) -> str:
 
 
 def creer_filtres(departements: list[str]) -> html.Aside:
-    """Crée le menu des départements, les tailles de commune et la case
-    pour exclure l'Alsace-Moselle."""
+    """Crée les filtres pilotant la carte et les graphiques.
+
+    Args:
+        departements (list[str]): Liste des codes de départements disponibles.
+
+    Returns:
+        html.Aside: Bloc Aside contenant les filtres interactifs.
+    """
     codes = sorted(departements, key=libelle_departement)
     return html.Aside(
         [
+            html.Label(
+                "Niveau de détail de la carte", htmlFor=ID_DETAIL_CARTE
+            ),
+            dcc.Dropdown(
+                id=ID_DETAIL_CARTE,
+                options=[
+                    {"label": "Départements", "value": MODE_DEPARTEMENTS},
+                    {"label": "Communes", "value": MODE_COMMUNES},
+                ],
+                value=MODE_DEPARTEMENTS,
+                clearable=False,
+                className="menu-detail-carte",
+            ),
             html.Label("Départements de naissance", htmlFor=ID_DEPARTEMENTS),
             dcc.Dropdown(
                 id=ID_DEPARTEMENTS,

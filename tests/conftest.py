@@ -43,6 +43,17 @@ def contours() -> dict[str, dict]:
 
 
 @pytest.fixture
+def contours_departements() -> dict[str, dict]:
+    """Le contour des départements de test."""
+    return {
+        "75": {**carre(2.34, 48.86), "nom": "Paris"},
+        "50": {**carre(-1.62, 49.64), "nom": "Manche"},
+        "67": {**carre(7.75, 48.58), "nom": "Bas-Rhin"},
+        "1": {**carre(4.93, 46.15), "nom": "Ain"},
+    }
+
+
+@pytest.fixture
 def soldats() -> pd.DataFrame:
     """Six soldats : un né en Alsace, un sans date de décès et un né dans
     une commune absente de la table des communes."""

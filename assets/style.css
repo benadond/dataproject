@@ -109,10 +109,10 @@ a:hover { color: var(--garance); }
   border-bottom: 1px solid var(--filet);
   padding: 20px max(24px, calc((100% - var(--largeur)) / 2 + 24px));
   display: grid;
-  grid-template-columns: minmax(240px, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: 180px minmax(200px, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr);
   grid-template-rows: auto auto auto;
   grid-auto-flow: column;
-  column-gap: 40px;
+  column-gap: 32px;
   align-items: start;
 }
 
@@ -130,7 +130,7 @@ a:hover { color: var(--garance); }
 .filtres > #filtre-annexees { grid-row: auto; }
 
 .filtres .note {
-  grid-column: 3;
+  grid-column: 4;
   grid-row: 3;
   margin: 4px 0 0;
   font-size: 13px;
@@ -139,6 +139,13 @@ a:hover { color: var(--garance); }
 }
 
 .tailles .dash-options-list-option { margin-right: 20px; }
+
+.note-chargement {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--garance);
+  font-weight: 600;
+}
 
 /* Contenu : une seule colonne, chaque graphique sur toute la largeur */
 

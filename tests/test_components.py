@@ -20,7 +20,11 @@ from src.components.carte import (
     pas_mensuel,
     taux_departements,
 )
-from src.components.filtres import creer_filtres, libelle_departement
+from src.components.filtres import (
+    ID_DEPARTEMENTS,
+    creer_filtres,
+    libelle_departement,
+)
 from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
 from src.components.navbar import PAGES, creer_navbar
@@ -210,6 +214,7 @@ def test_filtres_tries() -> None:
         enfant
         for enfant in filtres.children
         if isinstance(enfant, dcc.Dropdown)
+        and getattr(enfant, "id", None) == ID_DEPARTEMENTS
     )
     options = menu.to_plotly_json()["props"]["options"]
     assert [option["label"] for option in options] == ["01", "02", "10"]
