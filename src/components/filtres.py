@@ -40,7 +40,6 @@ def creer_filtres(departements: list[str]) -> html.Aside:
                     {"label": "Communes", "value": MODE_COMMUNES},
                 ],
                 value=MODE_DEPARTEMENTS,
-                clearable=False,
                 className="menu-detail-carte",
             ),
             html.Label("Départements de naissance", htmlFor=ID_DEPARTEMENTS),

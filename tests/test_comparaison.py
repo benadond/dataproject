@@ -226,6 +226,15 @@ def test_mettre_a_jour_mode_communes_france(
     assert "33 000 communes" in note_carte
 
 
+def test_mettre_a_jour_mode_detail_vide(
+    mettre_a_jour: Callable[..., Any],
+) -> None:
+    """Si le menu de détail est vidé (None), le mode départements reprend."""
+    _, carte, *_, note_carte = mettre_a_jour(None, TOUTES, EXCLURE, None)
+    assert note_carte == ""
+    assert "Paris" in carte
+
+
 def test_mettre_a_jour_aucune_tranche(
     mettre_a_jour: Callable[..., Any],
 ) -> None:
