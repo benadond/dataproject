@@ -10,6 +10,7 @@ from sqlalchemy import create_engine
 import config
 from src.utils.common_functions import (
     afficher_etape,
+    filtrer_communes,
     formater_duree,
     separer_milliers,
 )
@@ -452,11 +453,15 @@ def clean_data() -> None:
         config.DB_URL,
     )
     duree = perf_counter() - debut
-    n_soldats = separer_milliers(len(soldats))
-    n_communes = separer_milliers(len(communes))
+    france = filtrer_communes(
+        communes, [], list(config.TRANCHES_POPULATION), True
+    )
+    morts = separer_milliers(int(france["morts"].sum()))
+    nb_communes = separer_milliers(len(france))
     afficher_etape(
         f"Nettoyage terminé en {formater_duree(duree)} s : "
-        f"{n_soldats} soldats, {n_communes} communes"
+        f"{morts} morts pour la France dans {nb_communes} communes "
+        "(hors Alsace-Moselle)"
     )
 
 

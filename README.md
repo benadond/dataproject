@@ -348,5 +348,6 @@ J'ai utilisé une IA, Claude (Anthropic), pour l'audit de la base, le débogage 
 | Annotations `tuple[...]` | Typer les bornes des tranches de population et les retours de fonctions |
 | pytest `tmp_path` | Fichiers temporaires dans les tests |
 | `monkeypatch` et `SimpleNamespace` | Simuler le réseau pour tester `get_data` sans connexion |
+| `typing.cast` | Faire passer `mypy --strict` sur `branca.element.MacroElement` |
 
 Licences des données : Code officiel géographique de l'INSEE sous Licence Ouverte. Pour Mémoire des hommes et l'EHESS, voir la page de la source.
