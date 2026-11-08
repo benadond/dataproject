@@ -25,6 +25,7 @@ from src.pages.comparaison.layout import (
 from src.pages.home import creer_page
 from src.utils.clean_data import clean_data
 from src.utils.common_functions import (
+    afficher_etape,
     colonnes_table,
     lire_contours,
     lire_contours_departements,
@@ -48,10 +49,23 @@ def preparer_donnees() -> None:
     try:
         # Une base d'avant la carte animée n'a pas le mois de décès : on la
         # reconstruit pour disposer de toutes les informations requises
-        base_a_jour = "mois_deces" in colonnes_table(config.TABLE_CLEANED)
-        if not config.DB_PATH.exists() or not base_a_jour:
+        base_presente = config.DB_PATH.exists()
+        base_a_jour = (
+            base_presente
+            and "mois_deces" in colonnes_table(config.TABLE_CLEANED)
+        )
+        if not base_a_jour:
+            afficher_etape(
+                "Base de données absente : téléchargement des sources "
+                "(plusieurs minutes la première fois)"
+            )
             get_data()
             clean_data()
+        else:
+            afficher_etape(
+                "Base de données trouvée : téléchargement et nettoyage "
+                "inutiles"
+            )
         # Les contours sont arrivés après la base : on les télécharge aussi
         # quand la base existe déjà pour afficher la carte folium
         telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
@@ -60,6 +74,13 @@ def preparer_donnees() -> None:
             config.CONTOURS_DEPARTEMENTS_FILE,
         )
     except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de la préparation des données : {erreur}"
+        )
+        afficher_etape(
+            "Relancez le programme après avoir vérifié les données et la "
+            "connexion"
+        )
         LOGGER.error("Erreur lors de la préparation des données : %s", erreur)
         raise
 
@@ -205,8 +226,10 @@ def main() -> None:
     Returns:
         None: Aucune valeur renvoyée.
     """
+    afficher_etape('Lancement du dashboard "Le tribut de la Grande Guerre"')
     preparer_donnees()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
+    afficher_etape("Chargement des données du dashboard")
     communes = lire_table(config.TABLE_COMMUNES)
     soldats = lire_table(config.TABLE_CLEANED)
     contours = lire_contours()
@@ -215,15 +238,15 @@ def main() -> None:
         if config.CONTOURS_DEPARTEMENTS_FILE.exists()
         else {}
     )
-    url = f"http://{config.HOST}:{config.PORT}"
-    print(f"Dashboard disponible sur {url} (Ctrl+C pour arrêter)")
+    app = creer_app(communes, soldats, contours, contours_departements)
+    url = f"http://{config.HOST}:{config.PORT}/"
+    afficher_etape(f"Dashboard prêt : {url}")
     # En mode debug, le rechargeur relance le script : on n'ouvre
     # le navigateur qu'une fois, depuis le processus parent
     if not os.environ.get("WERKZEUG_RUN_MAIN"):
+        afficher_etape("Ouverture du navigateur")
         threading.Timer(1, ouvrir_navigateur, args=[url]).start()
-    creer_app(communes, soldats, contours, contours_departements).run(
-        host=config.HOST, port=config.PORT, debug=config.DEBUG
-    )
+    app.run(host=config.HOST, port=config.PORT, debug=config.DEBUG)
 
 
 if __name__ == "__main__":
