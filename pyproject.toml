@@ -29,6 +29,13 @@ dev = [
 [[tool.mypy.overrides]]
 module = ["plotly.*"]
 ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 79
+
+[tool.pylint.format]
+max-line-length = 79
+
 [tool.pyright]
 venvPath = "."
 venv = ".venv"

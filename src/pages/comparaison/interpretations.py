@@ -1,0 +1,583 @@
+"""Rédaction des interprétations historiques et dynamiques des graphiques."""
+
+import sqlite3
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from dash import dcc, html
+
+import config
+from src.utils.common_functions import (
+    morts_par_annee,
+    ruralite_par_departement,
+    separer_milliers,
+    taux_global,
+    taux_par_tranche,
+)
+
+EVENEMENTS: dict[str, str] = {
+    "1914-08": "Bataille des Frontières",
+    "1914-09": "Première bataille de la Marne",
+    "1914-10": "Bataille de l'Yser",
+    "1914-11": "Première bataille d'Ypres",
+    "1914-12": "Première offensive de Champagne",
+    "1915-02": "Offensive de Champagne",
+    "1915-04": "Deuxième bataille d'Ypres",
+    "1915-05": "Deuxième bataille d'Artois",
+    "1915-09": "Offensives de Champagne et d'Artois",
+    "1916-02": "Début de la bataille de Verdun",
+    "1916-05": "Combats pour Douaumont",
+    "1916-07": "Bataille de la Somme",
+    "1916-10": "Reprise de Douaumont",
+    "1916-12": "Fin de la bataille de Verdun",
+    "1917-04": "Offensive du Chemin des Dames",
+    "1917-05": "Crise des mutineries",
+    "1917-08": "Bataille de Verdun (Pétain)",
+    "1917-10": "Bataille de La Malmaison",
+    "1918-03": "Offensive allemande Michael",
+    "1918-05": "Troisième bataille de l'Aisne",
+    "1918-06": "Bataille du Matz",
+    "1918-07": "Seconde bataille de la Marne",
+    "1918-08": "Offensive des Cent-Jours",
+    "1918-09": "Rupture de la ligne Hindenburg",
+    "1918-10": "Poussée générale alliée",
+    "1918-11": "Armistice du 11 novembre",
+    "1919-06": "Traité de Versailles",
+}
+
+
+def compter_morts_1914_aout_dec() -> int:
+    """Compte les soldats morts d'août à décembre 1914 dans la base.
+
+    Returns:
+        int: Nombre de soldats décédés entre août et décembre 1914.
+    """
+    if not config.DB_PATH.exists():
+        return 284_952
+    try:
+        with sqlite3.connect(config.DB_PATH) as conn:
+            cur = conn.cursor()
+            cur.execute(
+                "SELECT COUNT(*) FROM cleaned s "
+                "JOIN communes c ON s.code_insee = c.code_insee "
+                "WHERE c.annexee_1914 = 0 "
+                "AND s.annee_deces = 1914 "
+                "AND s.mois_deces >= 8"
+            )
+            ligne = cur.fetchone()
+            if ligne and ligne[0]:
+                return int(ligne[0])
+    except (sqlite3.Error, OSError):
+        return 284_952
+    return 284_952
+
+
+MORTS_1914_AOUT_DEC: int = compter_morts_1914_aout_dec()
+
+TEXTE_CARTE_FIXE = (
+    "Les taux les plus élevés se trouvent dans l'Ouest (Bretagne, Mayenne) "
+    "et le Massif central et ses bordures (Lozère, Ardèche), tandis que "
+    "l'agglomération parisienne (75, 92, 93, 94) et le littoral "
+    "méditerranéen enregistrent des pertes moindres. La ruralité explique "
+    "une grande partie de ces disparités (corrélation de 0,65 avec la part "
+    "de population rurale), sans tout résumer. L'infanterie, la plus "
+    "exposée, a surtout recruté parmi les paysans, alors que des ouvriers "
+    "d'usine étaient affectés à l'arrière pour l'effort de guerre."
+)
+
+TEXTE_HISTOGRAMME_FIXE = (
+    "La distribution des communes est asymétrique : le pic se situe autour "
+    "de 35 morts pour 1 000 habitants, au-dessus de la moyenne nationale "
+    "(30,3). Cet écart vient du grand nombre de petites communes rurales, "
+    "plus touchées que les villes. Au-delà d'un taux de 80 (362 communes), "
+    "l'effet des petits effectifs joue à plein : dans un village de 100 "
+    "habitants, quelques décès suffisent à faire grimper le taux."
+)
+
+TEXTE_BARRES_FIXE = (
+    "Le taux décroît régulièrement de près de 39 pour 1 000 habitants "
+    "dans les communes de moins de 500 habitants à environ 20 dans les "
+    "villes de plus de 10 000 habitants. Deux réalités l'expliquent : "
+    "les jeunes ruraux formaient le gros de l'infanterie, tandis que des "
+    "ouvriers restaient à l'arrière dans les usines. S'y ajoute un effet "
+    "de méthode : on compte les soldats dans leur commune de naissance "
+    "mais on rapporte à la population de 1911, ce qui accentue l'écart."
+)
+
+TEXTE_RURALITE_FIXE = (
+    "En 1911, le seuil statistique de la ruralité est fixé à moins de "
+    "2 000 habitants par commune. Une nette corrélation positive (r = +0,65) "
+    "montre que le tribut est d'autant plus lourd que le département est "
+    "rural. Les départements ruraux comme la Lozère (50,5) ou la Creuse "
+    "(36,2) dépassent 35 ‰, alors que la Seine (21,4), le Rhône (20,3), "
+    "les Bouches-du-Rhône (16,3) ou la petite couronne (12,9 à 15,6) restent "
+    "proches ou sous les 20 ‰. La ruralité n'explique pas chaque écart, mais "
+    "elle forme la tendance dominante."
+)
+
+TEXTE_ANNEES_FIXE = (
+    f"En cinq mois, d'août à décembre 1914, la France perd "
+    f"{separer_milliers(MORTS_1914_AOUT_DEC)} soldats lors des premiers "
+    "combats et de la bataille de la Marne. L'année 1915 est la plus "
+    "meurtrière en volume avec les offensives d'Artois et de Champagne, "
+    "suivie par 1916 avec les batailles d'usure de Verdun et de la Somme. "
+    "Après un répit en 1917, les pertes remontent au printemps 1918 jusqu'à "
+    "l'Armistice de novembre."
+)
+
+
+def chiffre(valeur: Any) -> html.Strong:
+    """Met en valeur un nombre clé en garance et gras sans colorer la phrase.
+
+    Args:
+        valeur (Any): Nombre ou texte à afficher en valeur clé.
+
+    Returns:
+        html.Strong: Balise stylisée pour le chiffre.
+    """
+    return html.Strong(
+        str(valeur),
+        className="chiffre-cle",
+        style={"color": "#a3201d", "fontWeight": "bold"},
+    )
+
+
+def formater_taux(valeur: float) -> str:
+    """Formate un taux décimal avec une virgule et une décimale.
+
+    Args:
+        valeur (float): Nombre décimal à formater.
+
+    Returns:
+        str: Valeur formatée avec une décimale et virgule.
+    """
+    return f"{valeur:.1f}".replace(".", ",")
+
+
+def creer_observation(
+    texte_fixe: str,
+    identifiant_dynamique: str,
+    texte_dynamique_initial: Any = "",
+) -> html.Div:
+    """Crée un encadré d'observation associant texte fixe et phrase dynamique.
+
+    Args:
+        texte_fixe (str): Explication historique ou méthodologique fixe.
+        identifiant_dynamique (str): Identifiant Dash du paragraphe dynamique.
+        texte_dynamique_initial (Any): Éléments initiaux affichés par défaut.
+
+    Returns:
+        html.Div: Conteneur stylisé pour le bloc d'observation.
+    """
+    return html.Div(
+        [
+            html.H3("Ce qu'on observe"),
+            html.P(texte_fixe),
+            html.P(
+                texte_dynamique_initial,
+                id=identifiant_dynamique,
+                className="texte-dynamique",
+            ),
+        ],
+        className="observation",
+    )
+
+
+def _rang_departement(
+    departement: str, reference: pd.DataFrame | None
+) -> list[Any]:
+    """Calcule la mention du rang national pour un département donné."""
+    if reference is None or reference.empty:
+        return []
+    tot_ref = reference.groupby("departement")[["morts", "pop_1911"]].sum()
+    tot_ref["taux"] = 1000 * tot_ref["morts"] / tot_ref["pop_1911"]
+    tri = tot_ref.sort_values("taux", ascending=False)
+    if departement not in tri.index:
+        return []
+    pos = tri.index.get_loc(departement)
+    rang = int(pos) + 1 if isinstance(pos, int) else 1
+    return [
+        " Ce département est classé ",
+        chiffre(f"{rang}e"),
+        f" sur {len(tri)}.",
+    ]
+
+
+def _commune_la_plus_touchee(communes: pd.DataFrame) -> list[Any]:
+    """Identifie la commune avec le taux le plus élevé dans la sélection."""
+    if "nom" not in communes.columns or communes.empty:
+        return []
+    commune_max = communes.sort_values("taux", ascending=False).iloc[0]
+    t_c = formater_taux(float(commune_max["taux"]))
+    return [
+        " Commune la plus touchée : ",
+        str(commune_max["nom"]),
+        " (",
+        chiffre(t_c),
+        " pour 1 000 hab.).",
+    ]
+
+
+def _carte_departements(
+    communes: pd.DataFrame,
+    taux_national: float,
+    departements: list[str],
+    communes_reference: pd.DataFrame | None,
+) -> list[Any]:
+    """Rédige l'observation pour une sélection de départements."""
+    taux_sel = taux_global(communes)
+    diff = taux_sel - taux_national
+    sens = "de plus" if diff >= 0 else "de moins"
+    elements: list[Any] = [
+        chiffre(formater_taux(taux_sel)),
+        " morts pour 1 000 habitants, soit ",
+        chiffre(formater_taux(abs(diff))),
+        f" {sens} que la moyenne nationale.",
+    ]
+    if len(departements) == 1:
+        elements.extend(_rang_departement(departements[0], communes_reference))
+    elements.extend(_commune_la_plus_touchee(communes))
+    return elements
+
+
+def _carte_france(communes: pd.DataFrame) -> list[Any] | str:
+    """Rédige les taux extrêmes quand aucun département n'est filtré."""
+    totaux = communes.groupby("departement")[["morts", "pop_1911"]].sum()
+    taux_dep = (1000 * totaux["morts"] / totaux["pop_1911"]).sort_values(
+        ascending=False
+    )
+    if taux_dep.empty:
+        return "Aucun département disponible."
+
+    nb_top = min(3, len(taux_dep))
+    top_el: list[Any] = []
+    for dep, val in taux_dep.head(nb_top).items():
+        if top_el:
+            top_el.append(", ")
+        top_el.extend(
+            [str(dep), " (", chiffre(formater_taux(float(val))), ")"]
+        )
+
+    bot_el: list[Any] = []
+    for dep, val in taux_dep.tail(nb_top).items():
+        if bot_el:
+            bot_el.append(", ")
+        bot_el.extend(
+            [str(dep), " (", chiffre(formater_taux(float(val))), ")"]
+        )
+
+    return [
+        "Taux les plus élevés : départements ",
+        *top_el,
+        ". Taux les plus faibles : départements ",
+        *bot_el,
+        ".",
+    ]
+
+
+def interpreter_carte(
+    communes: pd.DataFrame,
+    taux_national: float,
+    departements: list[str],
+    communes_reference: pd.DataFrame | None = None,
+) -> list[Any] | str:
+    """Rédige l'observation dynamique associée à la carte folium.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées par les filtres.
+        taux_national (float): Taux de référence national pour la comparaison.
+        departements (list[str]): Départements choisis dans le filtre.
+        communes_reference (pd.DataFrame | None): Communes globales
+            de référence pour le calcul du rang départemental.
+
+    Returns:
+        list[Any] | str: Éléments Dash mettant en valeur les chiffres clés.
+    """
+    if communes.empty:
+        return "Aucune commune sélectionnée."
+    if departements:
+        return _carte_departements(
+            communes, taux_national, departements, communes_reference
+        )
+    return _carte_france(communes)
+
+
+def interpreter_histogramme(
+    communes: pd.DataFrame,
+    taux_national: float,
+) -> list[Any] | str:
+    """Rédige l'observation dynamique de la distribution des taux communaux.
+
+    Args:
+        communes (pd.DataFrame): Communes actuellement filtrées.
+        taux_national (float): Taux national de référence.
+
+    Returns:
+        list[Any] | str: Texte avec chiffres clés mis en valeur.
+    """
+    if communes.empty:
+        return "Aucune commune sélectionnée."
+
+    mediane = float(communes["taux"].median())
+    moy_ponderee = taux_global(communes)
+    part = float(100 * (communes["taux"] > taux_national).mean())
+    nb_extr = int((communes["taux"] > 80).sum())
+
+    return [
+        "Médiane de la sélection : ",
+        chiffre(formater_taux(mediane)),
+        " morts pour 1 000 habitants (taux moyen pondéré : ",
+        chiffre(formater_taux(moy_ponderee)),
+        "). ",
+        chiffre(formater_taux(part)),
+        " % des communes sont au-dessus du taux national, et ",
+        chiffre(separer_milliers(nb_extr)),
+        " communes ont un taux supérieur à 80.",
+    ]
+
+
+def interpreter_barres_tranches(communes: pd.DataFrame) -> list[Any] | str:
+    """Calcule l'écart entre petites et grandes communes pour la sélection.
+
+    Args:
+        communes (pd.DataFrame): Communes analysées (toutes tailles incluses).
+
+    Returns:
+        list[Any] | str: Éléments Dash avec chiffres clés mis en valeur.
+    """
+    if communes.empty:
+        return "Aucune commune sélectionnée."
+
+    tranches = taux_par_tranche(communes)
+    t_petite = float(tranches.iloc[0]["taux"])
+    t_grande = float(tranches.iloc[-1]["taux"])
+    libelle_petite = str(tranches.iloc[0]["tranche"])
+    libelle_grande = str(tranches.iloc[-1]["tranche"])
+    ecart = abs(t_petite - t_grande)
+
+    ratio = t_petite / t_grande if t_grande > 0 else 0.0
+    com_petite = int(tranches.iloc[0]["communes"])
+    pop_petite = int(tranches.iloc[0]["habitants"])
+    com_grande = int(tranches.iloc[-1]["communes"])
+    pop_grande = int(tranches.iloc[-1]["habitants"])
+
+    phrase_ratio: list[Any] = []
+    if t_grande > 0:
+        phrase_ratio = [
+            " Les villages ont un taux ",
+            chiffre(f"{ratio:.1f}".replace(".", ",")),
+            " fois plus élevé que les grandes villes (",
+            chiffre(separer_milliers(com_petite)),
+            " communes pour ",
+            chiffre(separer_milliers(pop_petite)),
+            " habitants contre ",
+            chiffre(separer_milliers(com_grande)),
+            " communes et ",
+            chiffre(separer_milliers(pop_grande)),
+            " habitants).",
+        ]
+
+    return [
+        f"Écart entre « {libelle_petite} » (",
+        chiffre(formater_taux(t_petite)),
+        f") et « {libelle_grande} » (",
+        chiffre(formater_taux(t_grande)),
+        ") : ",
+        chiffre(formater_taux(ecart)),
+        " points.",
+        *phrase_ratio,
+    ]
+
+
+def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
+    """Rédige l'observation dynamique du lien entre ruralité et tribut.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées (toutes tailles).
+
+    Returns:
+        list[Any] | str: Éléments Dash avec chiffres clés mis en valeur.
+    """
+    if communes.empty:
+        return "Aucune commune sélectionnée."
+
+    donnees = ruralite_par_departement(communes)
+    if donnees.empty:
+        return "Aucune donnée disponible."
+
+    if len(donnees) == 1:
+        dep = donnees.iloc[0]
+        return [
+            f"Département {dep['departement']} : ",
+            chiffre(formater_taux(float(dep["part_rurale"]))),
+            " % de population rurale et ",
+            chiffre(formater_taux(float(dep["taux"]))),
+            " morts pour 1 000 habitants.",
+        ]
+
+    corr = float(donnees["part_rurale"].corr(donnees["taux"]))
+    corr_str = f"{corr:+.2f}".replace(".", ",")
+
+    plus_rural = donnees.sort_values("part_rurale", ascending=False).iloc[0]
+    moins_rural = donnees.sort_values("part_rurale", ascending=True).iloc[0]
+
+    elements: list[Any] = [
+        "Coefficient de corrélation : r = ",
+        chiffre(corr_str),
+        ". ",
+    ]
+
+    x_vals = donnees["part_rurale"].to_numpy(dtype=float)
+    y_vals = donnees["taux"].to_numpy(dtype=float)
+    x_min, x_max = float(np.min(x_vals)), float(np.max(x_vals))
+    if len(donnees) >= 2 and x_min != x_max:
+        pente, _ = np.polyfit(x_vals, y_vals, 1)
+        hausse_10 = pente * 10.0
+        elements.extend(
+            [
+                "Chaque hausse de ",
+                chiffre("10 points"),
+                " de ruralité est associée à ",
+                chiffre(f"{hausse_10:+.1f}".replace(".", ",")),
+                " morts pour 1 000 habitants. ",
+            ]
+        )
+
+    elements.extend(
+        [
+            f"Département le plus rural : {plus_rural['departement']} (",
+            chiffre(formater_taux(float(plus_rural["part_rurale"]))),
+            " % rural, taux ",
+            chiffre(formater_taux(float(plus_rural["taux"]))),
+            f"). Le moins rural : {moins_rural['departement']} (",
+            chiffre(formater_taux(float(moins_rural["part_rurale"]))),
+            " % rural, taux ",
+            chiffre(formater_taux(float(moins_rural["taux"]))),
+            ").",
+        ]
+    )
+    return elements
+
+
+def _cadence_mensuelle(table: pd.DataFrame) -> list[Any]:
+    """Compare le rythme mensuel moyen des morts en 1914 et 1915."""
+    m_1914_series = table.loc[table["annee"] == 1914, "morts"]
+    m_1915_series = table.loc[table["annee"] == 1915, "morts"]
+    if m_1914_series.empty or m_1915_series.empty:
+        return []
+    rythme_14 = int(m_1914_series.values[0]) / 5.0
+    rythme_15 = int(m_1915_series.values[0]) / 12.0
+    r14_str = (
+        formater_taux(rythme_14)
+        if rythme_14 < 10
+        else separer_milliers(round(rythme_14))
+    )
+    r15_str = (
+        formater_taux(rythme_15)
+        if rythme_15 < 10
+        else separer_milliers(round(rythme_15))
+    )
+    return [
+        "Rythme mensuel moyen : ",
+        chiffre(r14_str),
+        " morts/mois en 1914 (sur 5 mois) contre ",
+        chiffre(r15_str),
+        " en 1915. ",
+    ]
+
+
+def _age_median_soldats(soldats: pd.DataFrame) -> list[Any]:
+    """Calcule la mention de l'âge médian au décès si la colonne existe."""
+    if "age" not in soldats.columns:
+        return []
+    ages = soldats["age"].dropna()
+    if ages.empty:
+        return []
+    age_med = float(ages.median())
+    return [
+        "Âge médian au décès : ",
+        chiffre(f"{age_med:.0f} ans"),
+        ".",
+    ]
+
+
+def interpreter_morts_par_annee(soldats: pd.DataFrame) -> list[Any] | str:
+    """Identifie l'année record, la cadence des décès et l'âge médian.
+
+    Args:
+        soldats (pd.DataFrame): Données individuelles des soldats filtrés.
+
+    Returns:
+        list[Any] | str: Éléments Dash avec chiffres clés mis en valeur.
+    """
+    if soldats.empty:
+        return "Aucun soldat dans la sélection."
+
+    table = morts_par_annee(soldats)
+    total = len(soldats)
+    somme = int(table["morts"].sum())
+    sans_date = total - somme
+
+    if somme == 0:
+        return [
+            "Aucune année de décès connue pour les ",
+            chiffre(separer_milliers(total)),
+            " soldats de la sélection.",
+        ]
+
+    ligne_max = table.sort_values("morts", ascending=False).iloc[0]
+    annee = int(ligne_max["annee"])
+    morts_annee = int(ligne_max["morts"])
+    part = 100.0 * morts_annee / total if total > 0 else 0.0
+
+    elements: list[Any] = [
+        "Année la plus meurtrière : ",
+        chiffre(str(annee)),
+        " avec ",
+        chiffre(separer_milliers(morts_annee)),
+        " morts (",
+        chiffre(formater_taux(part)),
+        " % du total). ",
+        chiffre(separer_milliers(sans_date)),
+        " soldats sans année connue. ",
+    ]
+    elements.extend(_cadence_mensuelle(table))
+    elements.extend(_age_median_soldats(soldats))
+    return elements
+
+
+def creer_resume_executif() -> html.Div:
+    """Crée le bloc de synthèse transversale « En résumé » en bas de page.
+
+    Returns:
+        html.Div: Conteneur stylisé présentant la synthèse des 5 graphiques.
+    """
+    return html.Div(
+        [
+            html.H3("En résumé"),
+            html.P(
+                [
+                    (
+                        "Le tribut humain de la Grande Guerre est lourd et "
+                        "très inégal selon les territoires. La part de "
+                        "population rurale constitue le premier facteur "
+                        "d'écart : l'infanterie a surtout puisé dans les "
+                        "campagnes, alors que des ouvriers étaient maintenus "
+                        "à l'arrière pour l'effort de guerre. Les années 1914 "
+                        "et 1915 concentrent la majorité des pertes dès les "
+                        "premières semaines de combat. Dans les petits "
+                        "villages, la perte de quelques soldats a pesé "
+                        "durablement sur la population locale. Pour "
+                        "approfondir la démarche, les sources et les limites "
+                        "de méthode (commune de naissance plutôt que "
+                        "résidence en 1911), consultez la page "
+                    ),
+                    dcc.Link("À propos", href="/about"),
+                    ".",
+                ]
+            ),
+        ],
+        id="en-resume",
+        className="en-resume",
+    )

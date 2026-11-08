@@ -4,14 +4,21 @@ from dash import dcc, html
 
 # Adresse et libellé de chaque page, dans l'ordre de la barre
 PAGES: dict[str, str] = {
-    "/": "Le dashboard",
+    "/": "Accueil",
+    "/comparaison": "Comparaison",
     "/about": "À propos",
 }
 
 
 def creer_navbar(page_active: str = "/") -> html.Nav:
-    """Crée la barre de navigation, le lien de la page affichée mis en
-    valeur."""
+    """Crée la barre de navigation avec mise en valeur du lien actif.
+
+    Args:
+        page_active (str): Adresse de la page affichée.
+
+    Returns:
+        html.Nav: Composant de navigation contenant les liens.
+    """
     liens = [
         dcc.Link(
             libelle,

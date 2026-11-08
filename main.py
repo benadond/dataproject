@@ -6,23 +6,33 @@ import shutil
 import subprocess
 import threading
 import webbrowser
+from typing import Any
 
 import pandas as pd
-from dash import Dash, Input, Output, dcc, html
+from dash import Dash, dcc, html
+from dash.dependencies import Input, Output
 
 import config
 from src.components.footer import creer_footer
-from src.components.header import creer_header
 from src.components.navbar import creer_navbar
 from src.pages.about import creer_page_about
-from src.pages.home import creer_page, enregistrer_callbacks
+from src.pages.comparaison.layout import (
+    creer_page as creer_page_comparaison,
+)
+from src.pages.comparaison.layout import (
+    enregistrer_callbacks as enregistrer_callbacks_comparaison,
+)
+from src.pages.home import creer_page
 from src.utils.clean_data import clean_data
 from src.utils.common_functions import (
     colonnes_table,
     lire_contours,
+    lire_contours_departements,
     lire_table,
 )
 from src.utils.get_data import get_data, telecharger_fichier
+
+LOGGER = logging.getLogger(__name__)
 
 ID_URL = "url"
 ID_NAVBAR = "navbar"
@@ -30,27 +40,77 @@ ID_CONTENU = "contenu-page"
 
 
 def preparer_donnees() -> None:
-    """Télécharge et nettoie les données si la base n'existe pas encore."""
-    # Une base d'avant la carte animée n'a pas le mois de décès : on la
-    # reconstruit
-    base_a_jour = "mois_deces" in colonnes_table(config.TABLE_CLEANED)
-    if not config.DB_PATH.exists() or not base_a_jour:
-        get_data()
-        clean_data()
-    # Les contours sont arrivés après la base : on les télécharge aussi
-    # quand la base existe déjà
-    telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
+    """Télécharge et nettoie les données si la base n'existe pas encore.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    try:
+        # Une base d'avant la carte animée n'a pas le mois de décès : on la
+        # reconstruit pour disposer de toutes les informations requises
+        base_a_jour = "mois_deces" in colonnes_table(config.TABLE_CLEANED)
+        if not config.DB_PATH.exists() or not base_a_jour:
+            get_data()
+            clean_data()
+        # Les contours sont arrivés après la base : on les télécharge aussi
+        # quand la base existe déjà pour afficher la carte folium
+        telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
+        telecharger_fichier(
+            config.CONTOURS_DEPARTEMENTS_URL,
+            config.CONTOURS_DEPARTEMENTS_FILE,
+        )
+    except Exception as erreur:
+        LOGGER.error("Erreur lors de la préparation des données : %s", erreur)
+        raise
+
+
+def creer_page_introuvable() -> html.Main:
+    """Crée la page affichée pour les adresses inconnues.
+
+    Returns:
+        html.Main: Contenu de la page introuvable avec lien d'accueil.
+    """
+    return html.Main(
+        [
+            html.Header(
+                html.H1("Page introuvable"),
+                className="header",
+            ),
+            html.Section(
+                [
+                    html.P(
+                        "L'adresse demandée n'existe pas ou a été déplacée."
+                    ),
+                    dcc.Link("← Retour à l'accueil", href="/"),
+                ],
+                className="bloc contenu",
+            ),
+        ],
+        className="page page-introuvable",
+    )
 
 
 def creer_app(
     communes: pd.DataFrame,
     soldats: pd.DataFrame,
-    contours: dict[str, dict],
+    contours: dict[str, dict[str, Any]],
+    contours_departements: dict[str, dict[str, Any]] | None = None,
 ) -> Dash:
-    """Crée l'application Dash à partir des communes, des soldats et des
-    contours des communes."""
-    # Les composants de la page d'accueil n'existent pas quand on affiche
-    # « À propos » : Dash ne doit pas s'en plaindre
+    """Crée l'application Dash avec ses données et ses contours.
+
+    Args:
+        communes (pd.DataFrame): Données agrégées par commune.
+        soldats (pd.DataFrame): Données individuelles des soldats.
+        contours (dict[str, dict[str, Any]]): Contours géographiques des
+            communes.
+        contours_departements (dict[str, dict[str, Any]] | None): Contours
+            des départements pour l'affichage rapide.
+
+    Returns:
+        Dash: Instance de l'application Dash configurée.
+    """
+    # Les composants des autres pages n'existent pas lors du premier
+    # affichage : Dash ne doit pas lever d'exception de callback manquant
     app = Dash(
         __name__,
         title="Le tribut de la Grande Guerre",
@@ -60,51 +120,108 @@ def creer_app(
         [
             dcc.Location(id=ID_URL),
             html.Div(creer_navbar(), id=ID_NAVBAR),
-            creer_header(),
             html.Div(id=ID_CONTENU),
             creer_footer(),
         ]
     )
 
     @app.callback(
-        Output(ID_NAVBAR, "children"),
-        Output(ID_CONTENU, "children"),
-        Input(ID_URL, "pathname"),
+        [
+            Output(component_id=ID_NAVBAR, component_property="children"),
+            Output(component_id=ID_CONTENU, component_property="children"),
+        ],
+        [
+            Input(component_id=ID_URL, component_property="pathname"),
+        ],
     )
-    def afficher_page(adresse: str | None) -> tuple[html.Nav, html.Div | html.Main]:
-        if adresse == "/about":
-            return creer_navbar(adresse), creer_page_about()
-        # Toute autre adresse mène à la page d'accueil
-        return creer_navbar("/"), creer_page(communes)
+    def afficher_page(
+        adresse: str | None,
+    ) -> list[html.Nav | html.Div | html.Main]:
+        """Affiche la page demandée selon l'adresse de navigation.
 
-    enregistrer_callbacks(app, communes, soldats, contours)
+        Args:
+            adresse (str | None): Chemin de l'URL demandée.
+
+        Returns:
+            list[html.Nav | html.Div | html.Main]: Barre de navigation et
+                contenu de la page.
+        """
+        # Le header principal est inclus dans la page d'accueil
+        if adresse == "/":
+            return [
+                creer_navbar("/"),
+                creer_page(communes),
+            ]
+        if adresse == "/comparaison":
+            return [
+                creer_navbar("/comparaison"),
+                creer_page_comparaison(communes, contours_departements),
+            ]
+        if adresse == "/about":
+            return [
+                creer_navbar("/about"),
+                html.Div(
+                    [
+                        html.Header(
+                            html.H1("À propos"),
+                            className="header",
+                        ),
+                        creer_page_about(),
+                    ],
+                    className="page",
+                ),
+            ]
+        return [creer_navbar(""), creer_page_introuvable()]
+
+    enregistrer_callbacks_comparaison(
+        app, communes, soldats, contours, contours_departements
+    )
     return app
 
 
 def ouvrir_navigateur(url: str) -> None:
     """Ouvre l'URL dans le navigateur. Sous WSL, le module webbrowser
-    échoue (gio) : on passe alors par explorer.exe, côté Windows."""
-    explorer = shutil.which("explorer.exe")
-    if explorer:
-        subprocess.Popen([explorer, url])
-    else:
-        webbrowser.open(url)
+    échoue (gio) : on passe alors par explorer.exe, côté Windows.
+
+    Args:
+        url (str): Adresse locale du serveur.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    try:
+        explorer = shutil.which("explorer.exe")
+        if explorer:
+            subprocess.run([explorer, url], check=False)
+        else:
+            webbrowser.open(url)
+    except OSError as erreur:
+        LOGGER.warning("Impossible d'ouvrir le navigateur : %s", erreur)
 
 
 def main() -> None:
-    """Prépare les données puis lance le serveur."""
+    """Prépare les données puis lance le serveur.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     preparer_donnees()
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     communes = lire_table(config.TABLE_COMMUNES)
     soldats = lire_table(config.TABLE_CLEANED)
     contours = lire_contours()
+    contours_departements = (
+        lire_contours_departements()
+        if config.CONTOURS_DEPARTEMENTS_FILE.exists()
+        else {}
+    )
     url = f"http://{config.HOST}:{config.PORT}"
     print(f"Dashboard disponible sur {url} (Ctrl+C pour arrêter)")
     # En mode debug, le rechargeur relance le script : on n'ouvre
     # le navigateur qu'une fois, depuis le processus parent
     if not os.environ.get("WERKZEUG_RUN_MAIN"):
         threading.Timer(1, ouvrir_navigateur, args=[url]).start()
-    creer_app(communes, soldats, contours).run(
+    creer_app(communes, soldats, contours, contours_departements).run(
         host=config.HOST, port=config.PORT, debug=config.DEBUG
     )
 

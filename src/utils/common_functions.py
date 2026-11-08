@@ -3,6 +3,7 @@
 import gzip
 import json
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect
@@ -30,14 +31,176 @@ def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
     return noms
 
 
-def lire_contours(chemin: Path = config.CONTOURS_FILE) -> dict[str, dict]:
-    """Lit les contours des communes, rangés par code INSEE."""
+def separer_milliers(nombre: int) -> str:
+    """Formate un entier avec des espaces fines entre les milliers.
+
+    Args:
+        nombre (int): Nombre à formater.
+
+    Returns:
+        str: Chaîne formatée avec séparateur de milliers.
+    """
+    return f"{nombre:,}".replace(",", " ")
+
+
+def simplifier_anneau(anneau: list[list[float]]) -> list[list[float]]:
+    """Arrondit les points à 3 décimales et filtre les doublons consécutifs.
+
+    Args:
+        anneau (list[list[float]]): Liste ordonnée de coordonnées [lon, lat].
+
+    Returns:
+        list[list[float]]: Anneau aux coordonnées arrondies sans répétitions.
+    """
+    nouveau: list[list[float]] = []
+    for pt in anneau:
+        p = [round(float(pt[0]), 3), round(float(pt[1]), 3)]
+        if not nouveau or p != nouveau[-1]:
+            nouveau.append(p)
+    if len(nouveau) >= 3 and nouveau[0] != nouveau[-1]:
+        nouveau.append(list(nouveau[0]))
+    if len(nouveau) < 4 <= len(anneau):
+        return [[round(float(x), 3) for x in pt] for pt in anneau]
+    return nouveau
+
+
+def simplifier_coordonnees(geometrie: dict[str, Any]) -> dict[str, Any]:
+    """Arrondit les coordonnées à 3 décimales et filtre les doublons.
+
+    Args:
+        geometrie (dict[str, Any]): Géométrie GeoJSON brute.
+
+    Returns:
+        dict[str, Any]: Géométrie GeoJSON allégée.
+    """
+    type_geom = geometrie.get("type")
+    coords = geometrie.get("coordinates")
+    if not coords or type_geom not in ("Polygon", "MultiPolygon", "Point"):
+        return geometrie
+
+    if type_geom == "Point":
+        return {
+            "type": "Point",
+            "coordinates": [
+                round(float(coords[0]), 3),
+                round(float(coords[1]), 3),
+            ],
+        }
+
+    if type_geom == "Polygon":
+        return {
+            "type": "Polygon",
+            "coordinates": [simplifier_anneau(anneau) for anneau in coords],
+        }
+
+    # MultiPolygon
+    return {
+        "type": "MultiPolygon",
+        "coordinates": [
+            [simplifier_anneau(anneau) for anneau in polygone]
+            for polygone in coords
+        ],
+    }
+
+
+def lire_contours(
+    chemin: Path = config.CONTOURS_FILE,
+) -> dict[str, dict[str, Any]]:
+    """Lit les contours des communes avec coordonnées arrondies à 3 décimales.
+
+    Args:
+        chemin (Path): Chemin vers le fichier compressé GeoJSON.
+
+    Returns:
+        dict[str, dict[str, Any]]: Contours simplifiés par code INSEE.
+    """
     with gzip.open(chemin, "rt", encoding="utf8") as fichier:
         geojson = json.load(fichier)
     return {
-        commune["properties"]["code"]: commune["geometry"]
+        commune["properties"]["code"]: simplifier_coordonnees(
+            commune["geometry"]
+        )
         for commune in geojson["features"]
     }
+
+
+def _normaliser_code_departement(code: str) -> str:
+    """Normalise le code département (ex. « 01 » -> « 1 », 69D/69M -> 69).
+
+    Args:
+        code (str): Code département brut issu du GeoJSON.
+
+    Returns:
+        str: Code département normalisé.
+    """
+    if code.startswith("0") and len(code) == 2 and code[1].isdigit():
+        return code[1]
+    if code in ("69D", "69M"):
+        return "69"
+    return code
+
+
+def _fusionner_geometrie_departement(
+    existante: dict[str, Any], nouvelle: dict[str, Any], code: str
+) -> dict[str, Any]:
+    """Fusionne deux géométries d'un département en un MultiPolygon.
+
+    Args:
+        existante (dict[str, Any]): Première géométrie enregistrée.
+        nouvelle (dict[str, Any]): Seconde géométrie à agréger.
+        code (str): Code normalisé du département.
+
+    Returns:
+        dict[str, Any]: Géométrie fusionnée sous forme de MultiPolygon.
+    """
+    c1 = (
+        existante["coordinates"]
+        if existante.get("type") == "MultiPolygon"
+        else [existante["coordinates"]]
+    )
+    c2 = (
+        nouvelle["coordinates"]
+        if nouvelle.get("type") == "MultiPolygon"
+        else [nouvelle["coordinates"]]
+    )
+    nom = existante.get("nom") or nouvelle.get("nom", "")
+    return {
+        "type": "MultiPolygon",
+        "coordinates": c1 + c2,
+        "nom": "Rhône" if code == "69" else nom,
+    }
+
+
+def lire_contours_departements(
+    chemin: Path = config.CONTOURS_DEPARTEMENTS_FILE,
+) -> dict[str, dict[str, Any]]:
+    """Lit les contours des départements avec coordonnées à 3 décimales.
+
+    Normalise les codes départements (retrait du zéro initial) et fusionne
+    les composantes du Rhône (69D et 69M) en un MultiPolygon unifié (code 69).
+
+    Args:
+        chemin (Path): Chemin vers le GeoJSON compressé des départements.
+
+    Returns:
+        dict[str, dict[str, Any]]: Contours par code département.
+    """
+    with gzip.open(chemin, "rt", encoding="utf8") as fichier:
+        geojson = json.load(fichier)
+
+    contours: dict[str, dict[str, Any]] = {}
+    for feature in geojson["features"]:
+        code = _normaliser_code_departement(str(feature["properties"]["code"]))
+        geom = simplifier_coordonnees(feature["geometry"])
+        geom["nom"] = str(feature["properties"].get("nom", ""))
+        if code in contours:
+            contours[code] = _fusionner_geometrie_departement(
+                contours[code], geom, code
+            )
+        else:
+            contours[code] = geom
+
+    return contours
 
 
 def filtrer_communes(
@@ -172,3 +335,49 @@ def morts_par_mois(
     habitants = tableau["departement"].map(population)
     tableau["taux"] = (10_000 * tableau["morts"] / habitants).fillna(0.0)
     return tableau
+
+
+def ruralite_par_departement(communes: pd.DataFrame) -> pd.DataFrame:
+    """Calcule pour chaque département la part de population rurale et le taux.
+
+    Une commune est considérée rurale si sa population en 1911 est
+    strictement inférieure à 2 000 habitants (seuil statistique de l'époque).
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées avec population
+            et morts.
+
+    Returns:
+        pd.DataFrame: Données par département avec part rurale et taux.
+    """
+    colonnes = [
+        "departement",
+        "pop_totale",
+        "pop_rurale",
+        "part_rurale",
+        "morts",
+        "taux",
+    ]
+    if communes.empty:
+        return pd.DataFrame(columns=colonnes)
+
+    totaux = communes.groupby("departement", as_index=False).agg(
+        pop_totale=("pop_1911", "sum"),
+        morts=("morts", "sum"),
+    )
+    rurales = communes[communes["pop_1911"] < 2000]
+    comptes_ruraux = (
+        rurales.groupby("departement")["pop_1911"]
+        .sum()
+        .reindex(totaux["departement"], fill_value=0)
+        .to_numpy()
+    )
+    totaux["pop_rurale"] = comptes_ruraux
+    totaux["part_rurale"] = (
+        100.0 * totaux["pop_rurale"] / totaux["pop_totale"]
+    ).fillna(0.0)
+    totaux["taux"] = (
+        1000.0 * totaux["morts"] / totaux["pop_totale"]
+    ).fillna(0.0)
+    totaux["departement"] = totaux["departement"].astype(str)
+    return totaux[colonnes]

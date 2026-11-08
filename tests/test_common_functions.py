@@ -1,5 +1,9 @@
 """Tests du filtrage et des calculs de src/utils/common_functions.py."""
 
+import gzip
+import json
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
@@ -7,9 +11,14 @@ import config
 from src.utils.common_functions import (
     filtrer_communes,
     filtrer_morts,
+    lire_contours_departements,
     liste_des_mois,
     morts_par_annee,
     morts_par_mois,
+    ruralite_par_departement,
+    separer_milliers,
+    simplifier_anneau,
+    simplifier_coordonnees,
     taux_global,
     taux_par_tranche,
 )
@@ -142,3 +151,125 @@ def test_morts_par_mois(
     assert manche.loc["1915-04", "morts"] == 0
     # Le soldat sans date et celui né hors des communes ne comptent pas
     assert tableau["morts"].sum() == 4
+
+
+def test_simplifier_anneau() -> None:
+    """Arrondit à 3 décimales et supprime les doublons consécutifs."""
+    anneau = [
+        [2.123456, 48.123456],
+        [2.123456, 48.123456],  # doublon consécutif
+        [2.200000, 48.200000],
+        [2.300000, 48.300000],
+        [2.123456, 48.123456],  # fermeture
+    ]
+    simplifie = simplifier_anneau(anneau)
+    assert simplifie == [
+        [2.123, 48.123],
+        [2.2, 48.2],
+        [2.3, 48.3],
+        [2.123, 48.123],
+    ]
+
+
+def test_simplifier_coordonnees() -> None:
+    """Simplifie les types Point, Polygon et MultiPolygon."""
+    point = {"type": "Point", "coordinates": [2.123456, 48.123456]}
+    assert simplifier_coordonnees(point)["coordinates"] == [2.123, 48.123]
+
+    poly = {
+        "type": "Polygon",
+        "coordinates": [
+            [
+                [1.0001, 2.0001],
+                [1.0001, 2.0001],
+                [2.0, 3.0],
+                [3.0, 4.0],
+                [1.0001, 2.0001],
+            ]
+        ],
+    }
+    res_poly = simplifier_coordonnees(poly)
+    assert res_poly["coordinates"][0] == [
+        [1.0, 2.0],
+        [2.0, 3.0],
+        [3.0, 4.0],
+        [1.0, 2.0],
+    ]
+
+
+def test_ruralite_par_departement(communes: pd.DataFrame) -> None:
+    """Calcule la part rurale (< 2 000 hab.) et le taux par département."""
+    resultat = ruralite_par_departement(communes).set_index("departement")
+    # L'Abergement (01) compte 400 hab. < 2 000 : 100 % rural
+    assert resultat.loc["1", "pop_rurale"] == 400
+    assert resultat.loc["1", "part_rurale"] == pytest.approx(100.0)
+    assert resultat.loc["1", "taux"] == pytest.approx(50.0)
+    # Cherbourg (50) compte 47 924 hab. >= 2 000 : 0 % rural
+    assert resultat.loc["50", "pop_rurale"] == 0
+    assert resultat.loc["50", "part_rurale"] == pytest.approx(0.0)
+    assert resultat.loc["50", "taux"] == pytest.approx(28.17, abs=0.01)
+
+
+def test_separer_milliers() -> None:
+    """Formate un entier avec une espace fine entre les milliers."""
+    assert separer_milliers(2888110) == "2 888 110"
+    assert separer_milliers(123) == "123"
+
+
+def test_ruralite_par_departement_vide(communes: pd.DataFrame) -> None:
+    """Une sélection vide renvoie les colonnes de ruralité attendues."""
+    vide = communes.iloc[0:0]
+    resultat = ruralite_par_departement(vide)
+    assert resultat.empty
+    assert len(resultat.columns) == 6
+    assert {"part_rurale", "taux", "pop_rurale"}.issubset(resultat.columns)
+
+
+def test_lire_contours_departements(tmp_path: Path) -> None:
+    """Les codes sont normalisés et 69D/69M fusionnés en MultiPolygon."""
+    geojson_simule = {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "properties": {"code": "01", "nom": "Ain"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[5.0, 46.0], [5.1, 46.0], [5.0, 46.0]]],
+                },
+            },
+            {
+                "properties": {"code": "69D", "nom": "Rhône"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[4.5, 45.7], [4.6, 45.7], [4.5, 45.7]]],
+                },
+            },
+            {
+                "properties": {"code": "69M", "nom": "Lyon"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[4.8, 45.7], [4.9, 45.7], [4.8, 45.7]]],
+                },
+            },
+            {
+                "properties": {"code": "2A", "nom": "Corse-du-Sud"},
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [[[8.7, 41.9], [8.8, 41.9], [8.7, 41.9]]],
+                },
+            },
+        ],
+    }
+    chemin = Path(str(tmp_path)) / "deps.geojson.gz"
+    with gzip.open(chemin, "wt", encoding="utf8") as f:
+        json.dump(geojson_simule, f)
+
+    contours = lire_contours_departements(chemin)
+    assert "1" in contours
+    assert "01" not in contours
+    assert "2A" in contours
+    assert "69" in contours
+    assert "69D" not in contours
+    assert "69M" not in contours
+    assert contours["69"]["type"] == "MultiPolygon"
+    assert len(contours["69"]["coordinates"]) == 2

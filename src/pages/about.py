@@ -1,11 +1,12 @@
 """Page « À propos » : la méthode, les sources et les limites des données."""
 
 from dash import html
+from dash.development.base_component import Component
 
 import config
 
 
-def creer_section(titre: str, contenu: list) -> html.Section:
+def creer_section(titre: str, contenu: list[Component]) -> html.Section:
     """Une partie de la page, avec son titre."""
     return html.Section([html.H2(titre), *contenu], className="bloc")
 

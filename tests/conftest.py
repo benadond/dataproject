@@ -1,5 +1,7 @@
 """Données de test partagées entre les fichiers de tests."""
 
+from typing import Any
+
 import pandas as pd
 import pytest
 
@@ -22,7 +24,7 @@ def communes() -> pd.DataFrame:
     )
 
 
-def carre(lon: float, lat: float) -> dict:
+def carre(lon: float, lat: float) -> dict[str, Any]:
     """Un petit carré autour d'un point, en guise de contour de commune."""
     coins = [(-0.1, -0.1), (0.1, -0.1), (0.1, 0.1), (-0.1, 0.1), (-0.1, -0.1)]
     return {
@@ -32,7 +34,7 @@ def carre(lon: float, lat: float) -> dict:
 
 
 @pytest.fixture
-def contours() -> dict[str, dict]:
+def contours() -> dict[str, dict[str, Any]]:
     """Le contour des quatre communes de test."""
     return {
         "75056": carre(2.34, 48.86),
@@ -43,12 +45,25 @@ def contours() -> dict[str, dict]:
 
 
 @pytest.fixture
+def contours_departements() -> dict[str, dict[str, Any]]:
+    """Le contour des départements de test."""
+    return {
+        "75": {**carre(2.34, 48.86), "nom": "Paris"},
+        "50": {**carre(-1.62, 49.64), "nom": "Manche"},
+        "67": {**carre(7.75, 48.58), "nom": "Bas-Rhin"},
+        "1": {**carre(4.93, 46.15), "nom": "Ain"},
+    }
+
+
+@pytest.fixture
 def soldats() -> pd.DataFrame:
     """Six soldats : un né en Alsace, un sans date de décès et un né dans
     une commune absente de la table des communes."""
     return pd.DataFrame(
         {
-            "code_insee": ["75056", "50129", "50129", "67482", "01001", "14118"],
+            "code_insee": [
+                "75056", "50129", "50129", "67482", "01001", "14118"
+            ],
             "departement": ["75", "50", "50", "67", "1", "14"],
             "annee_deces": [1914.0, 1915.0, 1915.0, 1918.0, None, 1916.0],
             "mois_deces": [8.0, 3.0, 3.0, 11.0, None, 7.0],

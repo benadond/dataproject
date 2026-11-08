@@ -109,10 +109,10 @@ a:hover { color: var(--garance); }
   border-bottom: 1px solid var(--filet);
   padding: 20px max(24px, calc((100% - var(--largeur)) / 2 + 24px));
   display: grid;
-  grid-template-columns: minmax(240px, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: 180px minmax(200px, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr);
   grid-template-rows: auto auto auto;
   grid-auto-flow: column;
-  column-gap: 40px;
+  column-gap: 32px;
   align-items: start;
 }
 
@@ -130,7 +130,7 @@ a:hover { color: var(--garance); }
 .filtres > #filtre-annexees { grid-row: auto; }
 
 .filtres .note {
-  grid-column: 3;
+  grid-column: 4;
   grid-row: 3;
   margin: 4px 0 0;
   font-size: 13px;
@@ -139,6 +139,13 @@ a:hover { color: var(--garance); }
 }
 
 .tailles .dash-options-list-option { margin-right: 20px; }
+
+.note-chargement {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--garance);
+  font-weight: 600;
+}
 
 /* Contenu : une seule colonne, chaque graphique sur toute la largeur */
 
@@ -162,6 +169,46 @@ a:hover { color: var(--garance); }
 
 .resume strong { font-weight: 600; white-space: nowrap; }
 .resume strong.taux { color: var(--garance); }
+
+/* Chiffres clés de l'accueil */
+
+.chiffres-cles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 32px;
+  margin: 24px 0 32px;
+}
+
+.chiffre-cle {
+  border-top: 2px solid var(--filet);
+  padding-top: 16px;
+}
+
+.chiffre-cle .valeur {
+  font-family: var(--titres);
+  font-size: clamp(28px, 3.5vw, 40px);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.chiffre-cle .valeur.taux {
+  color: var(--garance);
+}
+
+.chiffre-cle .libelle {
+  margin-top: 8px;
+  font-size: 15px;
+  color: var(--gris);
+  max-width: 28ch;
+}
+
+strong.chiffre-cle,
+span.chiffre-cle {
+  border-top: none;
+  padding-top: 0;
+  color: var(--garance);
+  font-weight: 700;
+}
 
 .bloc {
   margin-top: 48px;
@@ -192,6 +239,169 @@ a:hover { color: var(--garance); }
 
 .graphique { height: 440px; }
 
+/* Bloc « Ce qu'on observe » */
+
+.observation {
+  margin-top: 16px;
+  padding: 16px 20px;
+  background: var(--bande);
+  border-left: 3px solid var(--bleu-horizon);
+}
+
+.observation h3 {
+  margin: 0 0 8px;
+  font-family: var(--titres);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--encre);
+}
+
+.observation p {
+  margin: 0 0 8px;
+  max-width: 68ch;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--encre);
+}
+
+.observation p:last-child {
+  margin-bottom: 0;
+}
+
+.observation .texte-dynamique {
+  font-weight: 600;
+  color: var(--garance);
+}
+
+.en-resume {
+  background: var(--fond-carte, #f4f5f2);
+  border-left: 4px solid var(--garance, #a3201d);
+  padding: 24px 28px;
+  margin-top: 48px;
+  border-radius: 0 4px 4px 0;
+}
+
+.en-resume h3 {
+  margin: 0 0 12px;
+  font-family: var(--titres);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--encre, #1c2431);
+}
+
+.en-resume p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--encre, #1c2431);
+}
+
+.en-resume a {
+  color: var(--garance, #a3201d);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* Panneau Face-à-face */
+
+.face-selecteurs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 16px 0 24px;
+}
+
+.face-selecteurs label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.grille-face-a-face {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  margin: 24px 0;
+}
+
+.colonne-face {
+  padding: 20px;
+  background: var(--bande);
+  border-radius: 4px;
+}
+
+.colonne-face.territoire-a {
+  border-top: 4px solid var(--garance);
+}
+
+.colonne-face.territoire-b {
+  border-top: 4px solid var(--bleu-horizon);
+}
+
+.colonne-face .titre-territoire {
+  margin: 0 0 16px;
+  font-family: var(--titres);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.colonne-face.territoire-a .titre-territoire {
+  color: var(--garance);
+}
+
+.colonne-face.territoire-b .titre-territoire {
+  color: var(--bleu-horizon);
+}
+
+.colonne-face.territoire-b .chiffre-cle .valeur.taux {
+  color: var(--bleu-horizon);
+}
+
+.chiffres-territoire {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.chiffres-territoire .chiffre-cle {
+  border-top: 1px solid var(--filet);
+  padding-top: 10px;
+}
+
+.chiffres-territoire .chiffre-cle .valeur {
+  font-size: clamp(20px, 2.2vw, 28px);
+}
+
+.chiffres-territoire .chiffre-cle .libelle {
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.grille-graphiques-face {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 24px 0;
+}
+
+/* Page introuvable */
+
+.page-introuvable .bloc p {
+  max-width: 68ch;
+}
+
+.page-introuvable a {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--garance);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.page-introuvable a:hover {
+  text-decoration: underline;
+}
+
 /* Pied de page */
 
 .footer {
@@ -219,8 +429,30 @@ a:hover { color: var(--garance); }
   .filtres > label + * { grid-row: auto; margin-bottom: 16px; }
   .filtres .note { grid-column: auto; grid-row: auto; margin-top: -8px; }
   .contenu { padding: 0 16px; }
+  .chiffres-cles {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .face-selecteurs {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .grille-face-a-face {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .chiffres-territoire {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .grille-graphiques-face {
+    grid-template-columns: 1fr;
+  }
   .bloc { margin-top: 36px; }
   .carte { height: 460px; }
   .graphique { height: 360px; }
+  .observation {
+    padding: 12px 14px;
+    margin-top: 12px;
+  }
   .footer { padding: 24px 16px 32px; }
 }

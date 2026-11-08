@@ -88,6 +88,12 @@ CONTOURS_URL: str = (
 )
 CONTOURS_FILE: Path = RAW_DIR / "communes-1000m.geojson.gz"
 
+CONTOURS_DEPARTEMENTS_URL: str = (
+    "https://etalab-datasets.geo.data.gouv.fr/contours-administratifs"
+    "/2021/geojson/departements-1000m.geojson.gz"
+)
+CONTOURS_DEPARTEMENTS_FILE: Path = RAW_DIR / "departements-1000m.geojson.gz"
+
 AGE_MIN: int = 15
 AGE_MAX: int = 60
 ANNEE_DEBUT: int = 1914
