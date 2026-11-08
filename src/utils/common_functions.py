@@ -1,5 +1,6 @@
 """Fonctions communes au dashboard."""
 
+import datetime
 import gzip
 import json
 from pathlib import Path
@@ -9,6 +10,63 @@ import pandas as pd
 from sqlalchemy import create_engine, inspect
 
 import config
+
+GABARIT_HEURE: str = "{0:%H:%M:%S}"
+
+
+def formater_message(message: str, when: datetime.datetime) -> str:
+    """Formate une ligne d'information avec son horodatage.
+
+    Reprend le format de chaîne du cours pour afficher l'heure
+    d'exécution suivie du texte de l'étape.
+
+    Args:
+        message (str): Texte de l'étape à afficher.
+        when (datetime.datetime): Date et heure associées au message.
+
+    Returns:
+        str: Heure au format HH:MM:SS suivie du message.
+    """
+    # Le gabarit reprend le principe de formatage temporel vu dans le cours
+    heure = GABARIT_HEURE.format(when)
+    return f"{heure} {message}"
+
+
+def afficher_etape(
+    message: str, when: datetime.datetime | None = None
+) -> str:
+    """Affiche un message d'étape horodaté sur la sortie standard.
+
+    Suit le motif du cours avec when=None par défaut pour que l'heure soit
+    évaluée à l'appel, et flush=True pour un affichage console immédiat.
+
+    Args:
+        message (str): Texte du message d'étape.
+        when (datetime.datetime | None): Horodatage facultatif du message.
+
+    Returns:
+        str: Ligne formatée et affichée.
+    """
+    # L'heure courante est déterminée au moment de l'appel effectif
+    if when is None:
+        when = datetime.datetime.now()
+    ligne = formater_message(message, when)
+    # flush=True garantit la visibilité console avant les traitements lents
+    print(ligne, flush=True)
+    return ligne
+
+
+def formater_duree(secondes: float) -> str:
+    """Formate une durée en secondes avec une virgule décimale.
+
+    Args:
+        secondes (float): Durée mesurée en secondes.
+
+    Returns:
+        str: Durée arrondie au dixième avec virgule décimale.
+    """
+    # Remplacement du point pour respecter la convention décimale française
+    return f"{secondes:.1f}".replace(".", ",")
 
 
 def lire_table(nom: str, url: str = config.DB_URL) -> pd.DataFrame:

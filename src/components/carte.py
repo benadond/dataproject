@@ -1,7 +1,7 @@
 """Carte des contours des communes ou des départements, colorés selon le
 taux de morts pour 1 000 habitants."""
 
-from typing import Any
+from typing import Any, cast
 
 import branca.colormap
 import folium
@@ -373,7 +373,7 @@ class CouleursSelonZoom(MacroElement):
         communes: folium.GeoJson,
         departements: dict[str, dict[str, str]],
     ) -> None:
-        super().__init__()
+        cast(Any, super()).__init__()
         self.carte = carte
         self.communes = communes
         self.donnees = {
@@ -652,7 +652,7 @@ class AnimationMensuelle(MacroElement):
         communes: folium.GeoJson,
         morts_du_mois: pd.DataFrame,
     ) -> None:
-        super().__init__()
+        cast(Any, super()).__init__()
         self.carte = carte
         self.communes = communes
 

@@ -1,12 +1,19 @@
 """Nettoyage des données brutes et remplissage de la base SQLite."""
 
 from pathlib import Path
+from time import perf_counter
 
 import pandas as pd
 from pyproj import Transformer
 from sqlalchemy import create_engine
 
 import config
+from src.utils.common_functions import (
+    afficher_etape,
+    filtrer_communes,
+    formater_duree,
+    separer_milliers,
+)
 
 
 def lire_dossier_mpf(dossier: Path, colonnes: list[str]) -> pd.DataFrame:
@@ -383,13 +390,24 @@ def enregistrer_tables(tables: dict[str, pd.DataFrame], url: str) -> None:
 
 
 def clean_data() -> None:
-    """Nettoie les données brutes et remplit la base SQLite."""
+    """Nettoie les données brutes et remplit la base SQLite.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    afficher_etape("Nettoyage des données")
+    debut = perf_counter()
+    afficher_etape("[1/6] Lecture des fiches Mémoire des hommes")
     soldats = filtrer_soldats(
         lire_dossier_mpf(config.MPF_DIR, config.MPF_COLUMNS)
     )
+    afficher_etape("[2/6] Complétion avec les annotations")
     annotations = lire_dossier_mpf(
         config.ANNOTATIONS_DIR, config.ANNOTATIONS_COLUMNS
     )
+    soldats = completer_soldats(soldats, annotations)
+    soldats = ajouter_cles(soldats)
+    afficher_etape("[3/6] Rattachement des soldats aux communes")
     communes_insee = pd.read_csv(
         config.INSEE_COMMUNES, dtype=pd.StringDtype()
     )
@@ -405,11 +423,16 @@ def clean_data() -> None:
         ),
         insee,
     )
-    soldats = ajouter_cles(completer_soldats(soldats, annotations))
-    soldats = ajouter_age(rattacher_cassini(soldats, cassini, insee))
+    soldats = rattacher_cassini(soldats, cassini, insee)
+    afficher_etape("[4/6] Populations de 1911")
+    communes = nommer_communes(communes_1911(cassini), communes_insee)
+    afficher_etape("[5/6] Calcul des taux")
+    communes = agreger_communes(soldats, communes)
+    soldats = ajouter_age(soldats)
     soldats = ajouter_mois_deces(soldats)
     soldats = ajouter_lieu_deces(soldats)
     soldats = soldats.rename(columns={"id_grade_intitule": "grade"})
+    afficher_etape("[6/6] Écriture de la base")
     colonnes = [
         "code_insee",
         "departement",
@@ -425,12 +448,20 @@ def clean_data() -> None:
     enregistrer_tables(
         {
             config.TABLE_CLEANED: soldats[colonnes],
-            config.TABLE_COMMUNES: agreger_communes(
-                soldats,
-                nommer_communes(communes_1911(cassini), communes_insee),
-            ),
+            config.TABLE_COMMUNES: communes,
         },
         config.DB_URL,
+    )
+    duree = perf_counter() - debut
+    france = filtrer_communes(
+        communes, [], list(config.TRANCHES_POPULATION), True
+    )
+    morts = separer_milliers(int(france["morts"].sum()))
+    nb_communes = separer_milliers(len(france))
+    afficher_etape(
+        f"Nettoyage terminé en {formater_duree(duree)} s : "
+        f"{morts} morts pour la France dans {nb_communes} communes "
+        "(hors Alsace-Moselle)"
     )
 
 

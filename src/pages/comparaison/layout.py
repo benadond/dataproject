@@ -1,6 +1,7 @@
 """Page Comparaison : filtres, résumé, carte folium et graphiques."""
 
 from functools import lru_cache
+from time import perf_counter
 from typing import Any
 
 import pandas as pd
@@ -56,8 +57,10 @@ from src.pages.comparaison.interpretations import (
     interpreter_ruralite,
 )
 from src.utils.common_functions import (
+    afficher_etape,
     filtrer_communes,
     filtrer_morts,
+    formater_duree,
     lire_contours_departements,
     morts_par_mois,
     separer_milliers,
@@ -322,9 +325,15 @@ def enregistrer_callbacks(
         )
 
     # Pré-chauffe le cache au démarrage sur les deux vues par défaut
+    afficher_etape("Préparation des cartes (pré-calcul)")
+    debut_cartes = perf_counter()
     tranches_defaut = tuple(sorted(toutes_les_tranches))
     generer_carte_html(MODE_DEPARTEMENTS, (), tranches_defaut, True)
     generer_carte_html(MODE_COMMUNES, (), tranches_defaut, True)
+    duree_cartes = perf_counter() - debut_cartes
+    afficher_etape(
+        f"Préparation des cartes terminée en {formater_duree(duree_cartes)} s"
+    )
 
     @app.callback(
         [

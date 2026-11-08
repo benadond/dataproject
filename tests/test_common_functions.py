@@ -1,5 +1,6 @@
 """Tests du filtrage et des calculs de src/utils/common_functions.py."""
 
+import datetime
 import gzip
 import json
 from pathlib import Path
@@ -9,8 +10,11 @@ import pytest
 
 import config
 from src.utils.common_functions import (
+    afficher_etape,
     filtrer_communes,
     filtrer_morts,
+    formater_duree,
+    formater_message,
     lire_contours_departements,
     liste_des_mois,
     morts_par_annee,
@@ -273,3 +277,43 @@ def test_lire_contours_departements(tmp_path: Path) -> None:
     assert "69M" not in contours
     assert contours["69"]["type"] == "MultiPolygon"
     assert len(contours["69"]["coordinates"]) == 2
+
+
+def test_formater_message_date_fixe() -> None:
+    """La ligne formatée contient l'heure HH:MM:SS et le message."""
+    date = datetime.datetime(1916, 2, 21, 7, 15, 0)
+    message = "Début de la bataille de Verdun"
+    ligne = formater_message(message, date)
+    assert "07:15:00" in ligne
+    assert message in ligne
+
+
+def test_afficher_etape_when_explicite() -> None:
+    """La ligne renvoyée est égale à formater_message avec la même date."""
+    date = datetime.datetime(1916, 2, 21, 7, 15, 0)
+    message = "Préparation de l'artillerie"
+    ligne = afficher_etape(message, date)
+    assert ligne == formater_message(message, date)
+
+
+def test_afficher_etape_dates_differentes() -> None:
+    """Deux dates distinctes produisent deux lignes différentes."""
+    date_1 = datetime.datetime(1916, 2, 21, 7, 15, 0)
+    date_2 = datetime.datetime(1916, 2, 21, 7, 15, 5)
+    message = "Progression du front"
+    ligne_1 = afficher_etape(message, date_1)
+    ligne_2 = afficher_etape(message, date_2)
+    assert ligne_1 != ligne_2
+
+
+def test_afficher_etape_sans_when() -> None:
+    """Sans date spécifiée, la ligne renvoyée contient le message."""
+    message = "Étape en cours"
+    ligne = afficher_etape(message)
+    assert message in ligne
+
+
+def test_formater_duree() -> None:
+    """La durée est arrondie au dixième avec une virgule décimale."""
+    assert formater_duree(12.34) == "12,3"
+    assert formater_duree(0.0) == "0,0"

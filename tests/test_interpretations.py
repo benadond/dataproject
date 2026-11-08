@@ -14,8 +14,8 @@ from src.pages.comparaison.interpretations import (
     interpreter_histogramme,
     interpreter_morts_par_annee,
     interpreter_ruralite,
-    separer_milliers,
 )
+from src.utils.common_functions import separer_milliers
 
 
 def texte(composant: Any) -> str:
