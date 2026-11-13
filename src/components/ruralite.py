@@ -1,6 +1,5 @@
 """Nuage de points : corrélation entre ruralité et tribut par département."""
 
-import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
@@ -66,11 +65,16 @@ def creer_ruralite(communes: pd.DataFrame) -> Figure:
     )
 
     if len(donnees) >= 2:
-        x_vals = donnees["part_rurale"].to_numpy(dtype=float)
-        y_vals = donnees["taux"].to_numpy(dtype=float)
-        x_min, x_max = float(np.min(x_vals)), float(np.max(x_vals))
-        if x_min != x_max:
-            pente, intercept = np.polyfit(x_vals, y_vals, 1)
+        x_min = float(donnees["part_rurale"].min())
+        x_max = float(donnees["part_rurale"].max())
+        var_x = float(donnees["part_rurale"].var())
+        if x_min != x_max and var_x > 0:
+            cov_xy = float(donnees["part_rurale"].cov(donnees["taux"]))
+            pente = cov_xy / var_x
+            intercept = (
+                float(donnees["taux"].mean())
+                - pente * float(donnees["part_rurale"].mean())
+            )
             figure.add_trace(
                 go.Scatter(
                     x=[x_min, x_max],

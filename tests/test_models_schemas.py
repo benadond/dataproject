@@ -128,8 +128,12 @@ def test_schema_pydantic_code_insee_invalide() -> None:
         "lon": 2.0,
         "annexee_1914": 0,
     }
-    with pytest.raises(ValidationError):
+    try:
         CommuneSchema.model_validate(donnees)
+    except ValidationError:
+        pass
+    else:
+        pytest.fail("Une exception ValidationError était attendue.")
 
 
 def test_schema_pydantic_population_negative() -> None:
@@ -149,8 +153,12 @@ def test_schema_pydantic_population_negative() -> None:
         "lon": 5.0,
         "annexee_1914": 0,
     }
-    with pytest.raises(ValidationError):
+    try:
         CommuneSchema.model_validate(donnees)
+    except ValidationError:
+        pass
+    else:
+        pytest.fail("Une exception ValidationError était attendue.")
 
 
 def test_valider_echantillon_communes() -> None:

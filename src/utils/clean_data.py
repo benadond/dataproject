@@ -344,7 +344,9 @@ def ajouter_mois_deces(soldats: pd.DataFrame) -> pd.DataFrame:
     soldats = soldats.copy()
     # La date est écrite AAAA-MM-JJ : le mois est aux caractères 5 et 6
     mois = pd.to_numeric(soldats["deces_jour_mois_annee"].str[5:7])
-    mois_valide = mois.between(1, 12) & soldats["annee_deces"].notna()
+    mois_valide = (
+        (mois >= 1) & (mois <= 12) & soldats["annee_deces"].notna()
+    )
     soldats["mois_deces"] = mois.where(mois_valide)
     return soldats
 
@@ -366,18 +368,20 @@ def ajouter_age(soldats: pd.DataFrame) -> pd.DataFrame:
     """Ajoute les années de naissance et de décès, et l'âge au décès."""
     soldats = soldats.copy()
     annee_naissance = extraire_annee(soldats["naissance_jour_mois_annee"])
-    soldats["annee_naissance"] = annee_naissance.where(
-        annee_naissance.between(
-            config.ANNEE_DEBUT - config.AGE_MAX,
-            config.ANNEE_FIN - config.AGE_MIN,
-        )
+    masque_naissance = (
+        (annee_naissance >= config.ANNEE_DEBUT - config.AGE_MAX)
+        & (annee_naissance <= config.ANNEE_FIN - config.AGE_MIN)
     )
+    soldats["annee_naissance"] = annee_naissance.where(masque_naissance)
     annee_deces = extraire_annee(soldats["deces_jour_mois_annee"])
-    soldats["annee_deces"] = annee_deces.where(
-        annee_deces.between(config.ANNEE_DEBUT, config.ANNEE_FIN)
+    masque_deces = (
+        (annee_deces >= config.ANNEE_DEBUT)
+        & (annee_deces <= config.ANNEE_FIN)
     )
+    soldats["annee_deces"] = annee_deces.where(masque_deces)
     age = soldats["annee_deces"] - soldats["annee_naissance"]
-    soldats["age"] = age.where(age.between(config.AGE_MIN, config.AGE_MAX))
+    masque_age = (age >= config.AGE_MIN) & (age <= config.AGE_MAX)
+    soldats["age"] = age.where(masque_age)
     return soldats
 
 

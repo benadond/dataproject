@@ -320,8 +320,8 @@ def filtrer_communes(
     dans_une_tranche = pd.Series(False, index=communes.index)
     for tranche in tranches:
         minimum, maximum = config.TRANCHES_POPULATION[tranche]
-        dans_une_tranche |= communes["pop_1911"].between(
-            minimum, maximum, inclusive="left"
+        dans_une_tranche |= (communes["pop_1911"] >= minimum) & (
+            communes["pop_1911"] < maximum
         )
     masque &= dans_une_tranche
     if exclure_annexees:

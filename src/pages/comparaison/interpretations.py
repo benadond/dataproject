@@ -4,7 +4,6 @@ import sqlite3
 from functools import lru_cache
 from typing import Any
 
-import numpy as np
 import pandas as pd
 from dash import dcc, html
 
@@ -89,8 +88,8 @@ def texte_annees_fixe() -> str:
         "combats et de la bataille de la Marne. L'année 1915 est la plus "
         "meurtrière en volume avec les offensives d'Artois et de Champagne, "
         "suivie par 1916 avec les batailles d'usure de Verdun et de la Somme. "
-        "Après un répit en 1917, les pertes remontent au printemps 1918 jusqu'à "
-        "l'Armistice de novembre."
+        "Après un répit en 1917, les pertes remontent au printemps 1918 "
+        "jusqu'à l'Armistice de novembre."
     )
 
 TEXTE_CARTE_FIXE = (
@@ -200,15 +199,14 @@ def _rang_departement(
         return []
     tot_ref = reference.groupby("departement")[["morts", "pop_1911"]].sum()
     tot_ref["taux"] = 1000 * tot_ref["morts"] / tot_ref["pop_1911"]
-    tri = tot_ref.sort_values("taux", ascending=False)
-    if departement not in tri.index:
+    if departement not in tot_ref.index:
         return []
-    pos = tri.index.get_loc(departement)
-    rang = int(pos) + 1 if isinstance(pos, int) else 1
+    taux_dep = float(pd.to_numeric(tot_ref.loc[departement, "taux"]))
+    rang = int((tot_ref["taux"] > taux_dep).sum()) + 1
     return [
         " Ce département est classé ",
         chiffre(f"{rang}e"),
-        f" sur {len(tri)}.",
+        f" sur {len(tot_ref)}.",
     ]
 
 
@@ -436,11 +434,10 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
         ". ",
     ]
 
-    x_vals = donnees["part_rurale"].to_numpy(dtype=float)
-    y_vals = donnees["taux"].to_numpy(dtype=float)
-    x_min, x_max = float(np.min(x_vals)), float(np.max(x_vals))
-    if len(donnees) >= 2 and x_min != x_max:
-        pente, _ = np.polyfit(x_vals, y_vals, 1)
+    var_x = float(donnees["part_rurale"].var())
+    if len(donnees) >= 2 and var_x > 0:
+        cov_xy = float(donnees["part_rurale"].cov(donnees["taux"]))
+        pente = cov_xy / var_x
         hausse_10 = pente * 10.0
         elements.extend(
             [

@@ -96,13 +96,12 @@ def _calculer_rang_departement(code: str, reference: pd.DataFrame) -> str:
         return "Référence"
     tot = reference.groupby("departement")[["morts", "pop_1911"]].sum()
     tot["taux"] = 1000.0 * tot["morts"] / tot["pop_1911"]
-    tri = tot.sort_values("taux", ascending=False)
-    if code not in tri.index:
+    if code not in tot.index:
         return "Hors classement"
-    pos = tri.index.get_loc(code)
-    rang = int(pos) + 1 if isinstance(pos, int) else 1
+    taux_code = float(pd.to_numeric(tot.loc[code, "taux"]))
+    rang = int((tot["taux"] > taux_code).sum()) + 1
     suffixe = "er" if rang == 1 else "e"
-    return f"{rang}{suffixe} sur {len(tri)}"
+    return f"{rang}{suffixe} sur {len(tot)}"
 
 
 def _stats_soldats(s: pd.DataFrame, morts: int, pop: int) -> dict[str, Any]:
