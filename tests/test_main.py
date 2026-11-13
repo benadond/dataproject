@@ -15,6 +15,7 @@ from src.utils.common_functions import (
     colonnes_table,
     lire_contours,
     lire_table,
+    tables_base,
 )
 
 
@@ -59,12 +60,35 @@ def test_lire_contours(tmp_path: Path) -> None:
 
 
 def test_colonnes_table(tmp_path: Path) -> None:
-    """Les colonnes d'une table, aucune si elle n'existe pas."""
+    """Les colonnes d'une table, aucune si elle n'existe pas.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     url = f"sqlite:///{tmp_path / 'test.sqlite'}"
     table = pd.DataFrame({"code_insee": ["50129"], "mois_deces": [3.0]})
     enregistrer_tables({"cleaned": table}, url)
     assert colonnes_table("cleaned", url) == ["code_insee", "mois_deces"]
     assert not colonnes_table("absente", url)
+
+
+def test_tables_base(tmp_path: Path) -> None:
+    """Liste les tables existantes dans la base SQLite.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    url = f"sqlite:///{tmp_path / 'test.sqlite'}"
+    table1 = pd.DataFrame({"a": [1]})
+    table2 = pd.DataFrame({"b": [2]})
+    enregistrer_tables({"t1": table1, "t2": table2}, url)
+    assert sorted(tables_base(url)) == ["t1", "t2"]
 
 
 @pytest.mark.parametrize(

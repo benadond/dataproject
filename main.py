@@ -30,6 +30,7 @@ from src.utils.common_functions import (
     lire_contours,
     lire_contours_departements,
     lire_table,
+    tables_base,
 )
 from src.utils.get_data import get_data, telecharger_fichier
 
@@ -47,12 +48,19 @@ def preparer_donnees() -> None:
         None: Aucune valeur renvoyée.
     """
     try:
-        # Une base d'avant la carte animée n'a pas le mois de décès : on la
-        # reconstruit pour disposer de toutes les informations requises
+        # Une base complète et à jour possède mois_deces et les tables raw_
         base_presente = config.DB_PATH.exists()
+        colonnes_cleaned = (
+            colonnes_table(config.TABLE_CLEANED) if base_presente else []
+        )
+        tables_existantes = tables_base() if base_presente else []
+        tables_raw_presentes = all(
+            table in tables_existantes for table in config.TABLES_RAW
+        )
         base_a_jour = (
             base_presente
-            and "mois_deces" in colonnes_table(config.TABLE_CLEANED)
+            and "mois_deces" in colonnes_cleaned
+            and tables_raw_presentes
         )
         if not base_a_jour:
             afficher_etape(

@@ -8,6 +8,7 @@ from typing import Any
 
 import pandas as pd
 from sqlalchemy import create_engine, inspect
+from sqlalchemy.exc import SQLAlchemyError
 
 import config
 
@@ -70,11 +71,45 @@ def formater_duree(secondes: float) -> str:
 
 
 def lire_table(nom: str, url: str = config.DB_URL) -> pd.DataFrame:
-    """Lit une table de la base SQLite."""
-    engine = create_engine(url)
-    table = pd.read_sql(nom, engine)
-    engine.dispose()
-    return table
+    """Lit une table de la base SQLite.
+
+    Args:
+        nom (str): Nom de la table à charger.
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        pd.DataFrame: Contenu de la table sous forme de DataFrame.
+    """
+    try:
+        engine = create_engine(url)
+        table = pd.read_sql(nom, engine)
+        engine.dispose()
+        return table
+    except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de la lecture de la table {nom} : {erreur}"
+        )
+        raise
+
+
+def tables_base(url: str = config.DB_URL) -> list[str]:
+    """Donne le nom des tables d'une base de données SQLite.
+
+    Args:
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        list[str]: Liste des noms de tables présentes dans la base.
+    """
+    try:
+        engine = create_engine(url)
+        inspecteur = inspect(engine)
+        noms = inspecteur.get_table_names()
+        engine.dispose()
+        return noms
+    except (SQLAlchemyError, OSError) as erreur:
+        afficher_etape(f"Erreur lors de la lecture des tables : {erreur}")
+        return []
 
 
 def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
@@ -172,14 +207,20 @@ def lire_contours(
     Returns:
         dict[str, dict[str, Any]]: Contours simplifiés par code INSEE.
     """
-    with gzip.open(chemin, "rt", encoding="utf8") as fichier:
-        geojson = json.load(fichier)
-    return {
-        commune["properties"]["code"]: simplifier_coordonnees(
-            commune["geometry"]
+    try:
+        with gzip.open(chemin, "rt", encoding="utf8") as fichier:
+            geojson = json.load(fichier)
+        return {
+            commune["properties"]["code"]: simplifier_coordonnees(
+                commune["geometry"]
+            )
+            for commune in geojson["features"]
+        }
+    except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de la lecture des contours {chemin.name} : {erreur}"
         )
-        for commune in geojson["features"]
-    }
+        raise
 
 
 def _normaliser_code_departement(code: str) -> str:

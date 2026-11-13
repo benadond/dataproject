@@ -3,8 +3,11 @@
 import zipfile
 from pathlib import Path
 from time import perf_counter
+from typing import Literal
 
+import pandas as pd
 import requests
+from sqlalchemy import create_engine
 
 import config
 from src.utils.common_functions import afficher_etape, formater_duree
@@ -89,7 +92,7 @@ def telecharger_archives(urls: list[str], destination: Path) -> bool:
         afficher_etape(f"Déjà présent : {destination.name}")
         return True
 
-    # Conserve les dossiers déjà complets avant l'introduction du fichier témoin
+    # Conserve les dossiers déjà complets avant l'ajout du témoin
     nb_csv = len(list(destination.glob("*.csv")))
     if destination.name in ("BaseBrute", "Annotations") and nb_csv >= 26:
         temoin.touch()
@@ -126,6 +129,95 @@ def telecharger_archives(urls: list[str], destination: Path) -> bool:
     return False
 
 
+def enregistrer_tables_brutes(url: str = config.DB_URL) -> None:
+    """Enregistre les données brutes dans les tables raw de la base SQLite.
+
+    Args:
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    afficher_etape("Écriture des tables brutes (raw) dans la base SQLite")
+    try:
+        engine = create_engine(url)
+        with engine.begin() as conn:
+            if config.CASSINI_FILE.exists():
+                df_cassini = pd.read_csv(
+                    config.CASSINI_FILE,
+                    usecols=config.CASSINI_COLUMNS,
+                    dtype=pd.StringDtype(),
+                )
+                df_cassini.to_sql(
+                    config.TABLE_RAW_CASSINI,
+                    conn,
+                    if_exists="replace",
+                    index=False,
+                )
+            if config.INSEE_COMMUNES.exists():
+                df_insee_com = pd.read_csv(
+                    config.INSEE_COMMUNES,
+                    dtype=pd.StringDtype(),
+                )
+                df_insee_com.to_sql(
+                    config.TABLE_RAW_INSEE_COMMUNES,
+                    conn,
+                    if_exists="replace",
+                    index=False,
+                )
+            if config.INSEE_MOUVEMENTS.exists():
+                df_insee_mvt = pd.read_csv(
+                    config.INSEE_MOUVEMENTS,
+                    dtype=pd.StringDtype(),
+                )
+                df_insee_mvt.to_sql(
+                    config.TABLE_RAW_INSEE_MOUVEMENTS,
+                    conn,
+                    if_exists="replace",
+                    index=False,
+                )
+            fichiers_mpf = sorted(config.MPF_DIR.glob("*.csv"))
+            for i, chemin in enumerate(fichiers_mpf):
+                mode_mpf: Literal["replace", "append"] = (
+                    "replace" if i == 0 else "append"
+                )
+                df_mpf = pd.read_csv(
+                    chemin,
+                    sep=config.MPF_SEPARATOR,
+                    usecols=config.MPF_COLUMNS,
+                    dtype=pd.StringDtype(),
+                )
+                df_mpf.to_sql(
+                    config.TABLE_RAW_MPF,
+                    conn,
+                    if_exists=mode_mpf,
+                    index=False,
+                )
+            fichiers_ann = sorted(config.ANNOTATIONS_DIR.glob("*.csv"))
+            for i, chemin in enumerate(fichiers_ann):
+                mode_ann: Literal["replace", "append"] = (
+                    "replace" if i == 0 else "append"
+                )
+                df_ann = pd.read_csv(
+                    chemin,
+                    sep=config.MPF_SEPARATOR,
+                    usecols=config.ANNOTATIONS_COLUMNS,
+                    dtype=pd.StringDtype(),
+                )
+                df_ann.to_sql(
+                    config.TABLE_RAW_ANNOTATIONS,
+                    conn,
+                    if_exists=mode_ann,
+                    index=False,
+                )
+        engine.dispose()
+    except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de l'enregistrement des tables brutes : {erreur}"
+        )
+        raise
+
+
 def get_data() -> bool:
     """Télécharge les sources dans data/raw/.
 
@@ -149,6 +241,7 @@ def get_data() -> bool:
             "premier lancement"
         )
         return False
+    enregistrer_tables_brutes()
     duree = perf_counter() - debut
     afficher_etape(f"Téléchargement terminé en {formater_duree(duree)} s")
     return True

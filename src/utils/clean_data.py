@@ -17,19 +17,34 @@ from src.utils.common_functions import (
 
 
 def lire_dossier_mpf(dossier: Path, colonnes: list[str]) -> pd.DataFrame:
-    """Lit tous les CSV d'un dossier en texte."""
-    return pd.concat(
-        [
+    """Lit tous les CSV d'un dossier en texte.
+
+    Args:
+        dossier (Path): Dossier contenant les fichiers CSV.
+        colonnes (list[str]): Liste des colonnes à charger.
+
+    Returns:
+        pd.DataFrame: Données concaténées sous forme de DataFrame.
+    """
+    try:
+        fichiers = sorted(dossier.glob("*.csv"))
+        if not fichiers:
+            return pd.DataFrame(columns=colonnes)
+        morceaux = [
             pd.read_csv(
                 chemin,
                 sep=config.MPF_SEPARATOR,
                 usecols=colonnes,
                 dtype=pd.StringDtype(),
             )
-            for chemin in sorted(dossier.glob("*.csv"))
-        ],
-        ignore_index=True,
-    )
+            for chemin in fichiers
+        ]
+        return pd.concat(morceaux, ignore_index=True)
+    except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de la lecture de {dossier.name} : {erreur}"
+        )
+        raise
 
 
 def filtrer_soldats(soldats: pd.DataFrame) -> pd.DataFrame:
@@ -381,12 +396,26 @@ def agreger_communes(
 
 
 def enregistrer_tables(tables: dict[str, pd.DataFrame], url: str) -> None:
-    """Écrit chaque DataFrame dans une table de la base SQLite."""
-    engine = create_engine(url)
-    with engine.begin() as connexion:
-        for nom, table in tables.items():
-            table.to_sql(nom, connexion, if_exists="replace", index=False)
-    engine.dispose()
+    """Écrit chaque DataFrame dans une table de la base SQLite.
+
+    Args:
+        tables (dict[str, pd.DataFrame]): Dictionnaire {nom_table: donnees}.
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    try:
+        engine = create_engine(url)
+        with engine.begin() as connexion:
+            for nom, table in tables.items():
+                table.to_sql(nom, connexion, if_exists="replace", index=False)
+        engine.dispose()
+    except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de l'enregistrement des tables : {erreur}"
+        )
+        raise
 
 
 def clean_data() -> None:

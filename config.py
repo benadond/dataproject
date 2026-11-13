@@ -10,6 +10,18 @@ DB_URL: str = f"sqlite:///{DB_PATH}"
 
 TABLE_CLEANED: str = "cleaned"
 TABLE_COMMUNES: str = "communes"
+TABLE_RAW_MPF: str = "raw_mpf"
+TABLE_RAW_ANNOTATIONS: str = "raw_annotations"
+TABLE_RAW_CASSINI: str = "raw_cassini"
+TABLE_RAW_INSEE_COMMUNES: str = "raw_insee_communes"
+TABLE_RAW_INSEE_MOUVEMENTS: str = "raw_insee_mouvements"
+TABLES_RAW: list[str] = [
+    TABLE_RAW_MPF,
+    TABLE_RAW_ANNOTATIONS,
+    TABLE_RAW_CASSINI,
+    TABLE_RAW_INSEE_COMMUNES,
+    TABLE_RAW_INSEE_MOUVEMENTS,
+]
 
 USER_AGENT: str = (
     "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0"
