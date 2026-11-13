@@ -302,6 +302,11 @@ def creer_graph_annees_face(
         color="territoire",
         color_discrete_map=couleurs,
         category_orders={"territoire": categories, "annee": annees},
+        labels={
+            "annee": "Année de décès",
+            "taux": "Taux pour 1 000 hab.",
+            "territoire": "Département",
+        },
     )
     fig.update_layout(
         template=THEME,
@@ -316,7 +321,7 @@ def creer_graph_annees_face(
     )
     fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
     fig.update_yaxes(title_text="Taux pour 1 000 hab.", col=1)
-    fig.update_xaxes(title_text="")
+    fig.update_xaxes(title_text="Année de décès")
     fig.update_traces(
         hovertemplate="%{x} : <b>%{y:.1f}</b> pour 1 000 hab.<extra></extra>"
     )
@@ -363,6 +368,11 @@ def creer_graph_tranches_face(
             "territoire": categories,
             "tranche": tranches_ordre,
         },
+        labels={
+            "tranche": "Tranche de population en 1911",
+            "taux": "Taux pour 1 000 hab.",
+            "territoire": "Département",
+        },
     )
     fig.update_layout(
         template=THEME,
@@ -377,7 +387,7 @@ def creer_graph_tranches_face(
     )
     fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
     fig.update_yaxes(title_text="Taux pour 1 000 hab.", col=1)
-    fig.update_xaxes(title_text="")
+    fig.update_xaxes(title_text="Tranche de population en 1911")
     fig.update_traces(
         hovertemplate="%{x} : <b>%{y:.1f}</b> pour 1 000 hab.<extra></extra>"
     )

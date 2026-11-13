@@ -17,7 +17,7 @@ def creer_barres_tranches(communes: pd.DataFrame) -> Figure:
         text_auto=".1f",
         hover_data={"communes": ":,", "morts": ":,", "habitants": ":,"},
         labels={
-            "tranche": "Taille de la commune en 1911",
+            "tranche": "Tranche de population en 1911",
             "taux": "Morts pour 1 000 habitants",
             "communes": "Communes",
             "morts": "Morts pour la France",
@@ -36,5 +36,5 @@ def creer_barres_tranches(communes: pd.DataFrame) -> Figure:
             "<extra></extra>"
         ),
     )
-    figure.update_layout(xaxis_title=None)
+    figure.update_layout(xaxis_title="Tranche de population en 1911")
     return figure
