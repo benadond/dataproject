@@ -14,6 +14,7 @@ from src.utils.common_functions import (
     formater_duree,
     separer_milliers,
 )
+from src.utils.schemas import valider_echantillon_communes
 
 
 def lire_dossier_mpf(dossier: Path, colonnes: list[str]) -> pd.DataFrame:
@@ -457,6 +458,7 @@ def clean_data() -> None:
     communes = nommer_communes(communes_1911(cassini), communes_insee)
     afficher_etape("[5/6] Calcul des taux")
     communes = agreger_communes(soldats, communes)
+    valider_echantillon_communes(communes)
     soldats = ajouter_age(soldats)
     soldats = ajouter_mois_deces(soldats)
     soldats = ajouter_lieu_deces(soldats)
