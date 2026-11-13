@@ -1,6 +1,7 @@
 """Rédaction des interprétations historiques et dynamiques des graphiques."""
 
 import sqlite3
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -47,6 +48,7 @@ EVENEMENTS: dict[str, str] = {
 }
 
 
+@lru_cache(maxsize=1)
 def compter_morts_1914_aout_dec() -> int:
     """Compte les soldats morts d'août à décembre 1914 dans la base.
 
@@ -55,25 +57,41 @@ def compter_morts_1914_aout_dec() -> int:
     """
     if not config.DB_PATH.exists():
         return 284_952
+    conn = sqlite3.connect(config.DB_PATH)
+    cursor = conn.cursor()
     try:
-        with sqlite3.connect(config.DB_PATH) as conn:
-            cur = conn.cursor()
-            cur.execute(
-                "SELECT COUNT(*) FROM cleaned s "
-                "JOIN communes c ON s.code_insee = c.code_insee "
-                "WHERE c.annexee_1914 = 0 "
-                "AND s.annee_deces = 1914 "
-                "AND s.mois_deces >= 8"
-            )
-            ligne = cur.fetchone()
-            if ligne and ligne[0]:
-                return int(ligne[0])
-    except (sqlite3.Error, OSError):
-        return 284_952
+        cursor.execute(
+            "SELECT COUNT(*) FROM cleaned s "
+            "JOIN communes c ON s.code_insee = c.code_insee "
+            "WHERE c.annexee_1914 = 0 "
+            "AND s.annee_deces = 1914 "
+            "AND s.mois_deces >= 8"
+        )
+        lignes = cursor.fetchall()
+    except sqlite3.Error:
+        lignes = []
+    conn.close()
+    if lignes and lignes[0] and lignes[0][0]:
+        return int(lignes[0][0])
     return 284_952
 
 
-MORTS_1914_AOUT_DEC: int = compter_morts_1914_aout_dec()
+def texte_annees_fixe() -> str:
+    """Génère le texte explicatif pour le graphique des années.
+
+    Returns:
+        str: Texte d'observation historique pour les années de guerre.
+    """
+    morts = compter_morts_1914_aout_dec()
+    return (
+        f"En cinq mois, d'août à décembre 1914, la France perd "
+        f"{separer_milliers(morts)} soldats lors des premiers "
+        "combats et de la bataille de la Marne. L'année 1915 est la plus "
+        "meurtrière en volume avec les offensives d'Artois et de Champagne, "
+        "suivie par 1916 avec les batailles d'usure de Verdun et de la Somme. "
+        "Après un répit en 1917, les pertes remontent au printemps 1918 jusqu'à "
+        "l'Armistice de novembre."
+    )
 
 TEXTE_CARTE_FIXE = (
     "Les taux les plus élevés se trouvent dans l'Ouest (Bretagne, Mayenne) "
@@ -114,16 +132,6 @@ TEXTE_RURALITE_FIXE = (
     "les Bouches-du-Rhône (16,3) ou la petite couronne (12,9 à 15,6) restent "
     "proches ou sous les 20 ‰. La ruralité n'explique pas chaque écart, mais "
     "elle forme la tendance dominante."
-)
-
-TEXTE_ANNEES_FIXE = (
-    f"En cinq mois, d'août à décembre 1914, la France perd "
-    f"{separer_milliers(MORTS_1914_AOUT_DEC)} soldats lors des premiers "
-    "combats et de la bataille de la Marne. L'année 1915 est la plus "
-    "meurtrière en volume avec les offensives d'Artois et de Champagne, "
-    "suivie par 1916 avec les batailles d'usure de Verdun et de la Somme. "
-    "Après un répit en 1917, les pertes remontent au printemps 1918 jusqu'à "
-    "l'Armistice de novembre."
 )
 
 

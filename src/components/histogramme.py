@@ -7,7 +7,9 @@ from plotly.graph_objects import Figure
 from src.components.theme import BLEU_HORIZON, ENCRE, GARANCE, THEME
 
 
-def creer_histogramme(communes: pd.DataFrame, taux_national: float | None = None) -> Figure:
+def creer_histogramme(
+    communes: pd.DataFrame, taux_national: float | None = None
+) -> Figure:
     """Montre comment les communes se répartissent selon leur taux."""
     figure = px.histogram(
         communes,

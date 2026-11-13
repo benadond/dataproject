@@ -43,7 +43,6 @@ from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
 from src.components.ruralite import creer_ruralite
 from src.pages.comparaison.interpretations import (
-    TEXTE_ANNEES_FIXE,
     TEXTE_BARRES_FIXE,
     TEXTE_CARTE_FIXE,
     TEXTE_HISTOGRAMME_FIXE,
@@ -55,6 +54,7 @@ from src.pages.comparaison.interpretations import (
     interpreter_histogramme,
     interpreter_morts_par_annee,
     interpreter_ruralite,
+    texte_annees_fixe,
 )
 from src.utils.common_functions import (
     afficher_etape,
@@ -245,7 +245,7 @@ def creer_page(
                         "l'année de leur mort.",
                         creer_graphique(ID_MORTS_PAR_ANNEE),
                         observation=creer_observation(
-                            TEXTE_ANNEES_FIXE,
+                            texte_annees_fixe(),
                             ID_OBS_ANNEES,
                         ),
                     ),
@@ -289,7 +289,7 @@ def enregistrer_callbacks(
 
     toutes_les_tranches = list(config.TRANCHES_POPULATION)
 
-    @lru_cache(maxsize=32)
+    @lru_cache(maxsize=config.CACHE_MAXSIZE_CARTES)
     def generer_carte_html(
         mode_detail: str,
         deps_tuple: tuple[str, ...],

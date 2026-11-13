@@ -117,6 +117,9 @@ TRANCHES_POPULATION: dict[str, tuple[float, float]] = {
     "Plus de 10 000 hab.": (10_000, float("inf")),
 }
 
+# Nombre de cartes conservées en mémoire pour les filtres fréquents
+CACHE_MAXSIZE_CARTES: int = 32
+
 HOST: str = "127.0.0.1"
 PORT: int = 8050
 DEBUG: bool = False
