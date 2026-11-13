@@ -24,6 +24,8 @@ def telecharger_fichier(url: str, destination: Path) -> bool:
         afficher_etape(f"Déjà présent : {destination.name}")
         return True
     afficher_etape(f"Téléchargement : {destination.name}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    fichier_temporaire = destination.with_suffix(destination.suffix + ".part")
     try:
         reponse = requests.get(
             url,
@@ -32,20 +34,24 @@ def telecharger_fichier(url: str, destination: Path) -> bool:
         )
     except requests.RequestException as erreur:
         afficher_etape(f"Téléchargement impossible : {url} ({erreur})")
-        afficher_etape("Relancez quand la connexion est revenue")
+        afficher_etape("Connexion internet nécessaire au premier lancement")
         return False
     if reponse.status_code != 200:
         afficher_etape(
             f"Téléchargement impossible : {url} ({reponse.status_code})"
         )
-        afficher_etape("Vérifiez l'adresse ou relancez ultérieurement")
+        afficher_etape("Connexion internet nécessaire au premier lancement")
         return False
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_bytes(reponse.content)
+    try:
+        fichier_temporaire.write_bytes(reponse.content)
+        fichier_temporaire.rename(destination)
+    except OSError as erreur:
+        afficher_etape(f"Écriture impossible : {destination.name} ({erreur})")
+        return False
     return True
 
 
-def extraire_csv(chemin_zip: Path, destination: Path) -> None:
+def extraire_csv(chemin_zip: Path, destination: Path) -> bool:
     """Extrait les CSV d'une archive zip sans leur sous-dossier.
 
     Args:
@@ -53,16 +59,21 @@ def extraire_csv(chemin_zip: Path, destination: Path) -> None:
         destination (Path): Dossier cible pour les fichiers CSV.
 
     Returns:
-        None: Aucune valeur renvoyée.
+        bool: Vrai si l'extraction a réussi.
     """
-    with zipfile.ZipFile(chemin_zip) as archive:
-        for nom in archive.namelist():
-            if nom.endswith(".csv"):
-                fichier = destination / Path(nom).name
-                fichier.write_bytes(archive.read(nom))
+    try:
+        with zipfile.ZipFile(chemin_zip) as archive:
+            for nom in archive.namelist():
+                if nom.endswith(".csv"):
+                    fichier = destination / Path(nom).name
+                    fichier.write_bytes(archive.read(nom))
+    except (zipfile.BadZipFile, OSError) as erreur:
+        afficher_etape(f"Extraction impossible : {chemin_zip.name} ({erreur})")
+        return False
+    return True
 
 
-def telecharger_archives(urls: list[str], destination: Path) -> None:
+def telecharger_archives(urls: list[str], destination: Path) -> bool:
     """Télécharge, extrait puis supprime des archives zip.
 
     Args:
@@ -70,37 +81,77 @@ def telecharger_archives(urls: list[str], destination: Path) -> None:
         destination (Path): Dossier cible où extraire les données.
 
     Returns:
-        None: Aucune valeur renvoyée.
+        bool: Vrai si toutes les archives ont été récupérées et extraites.
     """
     destination.mkdir(parents=True, exist_ok=True)
-    if any(destination.glob("*.csv")):
+    temoin = destination / ".complet"
+    if temoin.exists():
         afficher_etape(f"Déjà présent : {destination.name}")
-        return
+        return True
+
+    # Conserve les dossiers déjà complets avant l'introduction du fichier témoin
+    nb_csv = len(list(destination.glob("*.csv")))
+    if destination.name in ("BaseBrute", "Annotations") and nb_csv >= 26:
+        temoin.touch()
+        afficher_etape(f"Déjà présent : {destination.name}")
+        return True
+    if destination.name == "insee" and nb_csv >= 2:
+        temoin.touch()
+        afficher_etape(f"Déjà présent : {destination.name}")
+        return True
+
+    succes_total = True
     for numero, url in enumerate(urls, start=1):
         chemin_zip = config.RAW_DIR / f"{destination.name}_{numero}.zip"
-        if telecharger_fichier(url, chemin_zip):
-            afficher_etape(f"Extraction : {chemin_zip.name}")
-            extraire_csv(chemin_zip, destination)
-            chemin_zip.unlink()
+        temoin_archive = destination / f".archive_{numero}.ok"
+        if temoin_archive.exists():
+            continue
+        if not telecharger_fichier(url, chemin_zip):
+            succes_total = False
+            break
+        afficher_etape(f"Extraction : {chemin_zip.name}")
+        if extraire_csv(chemin_zip, destination):
+            temoin_archive.touch()
+            try:
+                chemin_zip.unlink()
+            except OSError:
+                pass
+        else:
+            succes_total = False
+            break
+
+    if succes_total:
+        temoin.touch()
+        return True
+    return False
 
 
-def get_data() -> None:
+def get_data() -> bool:
     """Télécharge les sources dans data/raw/.
 
     Returns:
-        None: Aucune valeur renvoyée.
+        bool: Vrai si tous les téléchargements ont réussi.
     """
     debut = perf_counter()
-    telecharger_archives(config.MPF_URLS, config.MPF_DIR)
-    telecharger_archives(config.ANNOTATIONS_URLS, config.ANNOTATIONS_DIR)
-    telecharger_fichier(config.CASSINI_URL, config.CASSINI_FILE)
-    telecharger_archives(config.INSEE_URLS, config.INSEE_DIR)
-    telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
-    telecharger_fichier(
-        config.CONTOURS_DEPARTEMENTS_URL, config.CONTOURS_DEPARTEMENTS_FILE
-    )
+    etapes = [
+        telecharger_archives(config.MPF_URLS, config.MPF_DIR),
+        telecharger_archives(config.ANNOTATIONS_URLS, config.ANNOTATIONS_DIR),
+        telecharger_fichier(config.CASSINI_URL, config.CASSINI_FILE),
+        telecharger_archives(config.INSEE_URLS, config.INSEE_DIR),
+        telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE),
+        telecharger_fichier(
+            config.CONTOURS_DEPARTEMENTS_URL, config.CONTOURS_DEPARTEMENTS_FILE
+        ),
+    ]
+    if not all(etapes):
+        afficher_etape(
+            "Téléchargement incomplet : connexion internet nécessaire au "
+            "premier lancement"
+        )
+        return False
     duree = perf_counter() - debut
     afficher_etape(f"Téléchargement terminé en {formater_duree(duree)} s")
+    return True
 
 
 if __name__ == "__main__":

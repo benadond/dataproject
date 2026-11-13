@@ -59,20 +59,23 @@ def preparer_donnees() -> None:
                 "Base de données absente : téléchargement des sources "
                 "(plusieurs minutes la première fois)"
             )
-            get_data()
+            if not get_data():
+                return
             clean_data()
         else:
             afficher_etape(
                 "Base de données trouvée : téléchargement et nettoyage "
                 "inutiles"
             )
-        # Les contours sont arrivés après la base : on les télécharge aussi
-        # quand la base existe déjà pour afficher la carte folium
-        telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
-        telecharger_fichier(
-            config.CONTOURS_DEPARTEMENTS_URL,
-            config.CONTOURS_DEPARTEMENTS_FILE,
-        )
+        # Les contours sont arrivés après la base : on ne les télécharge que
+        # s'ils sont absents localement
+        if not config.CONTOURS_FILE.exists():
+            telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
+        if not config.CONTOURS_DEPARTEMENTS_FILE.exists():
+            telecharger_fichier(
+                config.CONTOURS_DEPARTEMENTS_URL,
+                config.CONTOURS_DEPARTEMENTS_FILE,
+            )
     except Exception as erreur:
         afficher_etape(
             f"Erreur lors de la préparation des données : {erreur}"
@@ -228,6 +231,12 @@ def main() -> None:
     """
     afficher_etape('Lancement du dashboard "Le tribut de la Grande Guerre"')
     preparer_donnees()
+    if not config.DB_PATH.exists():
+        afficher_etape(
+            "Arrêt du programme : base de données absente et connexion "
+            "impossible"
+        )
+        return
     logging.getLogger("werkzeug").setLevel(logging.ERROR)
     afficher_etape("Chargement des données du dashboard")
     communes = lire_table(config.TABLE_COMMUNES)
