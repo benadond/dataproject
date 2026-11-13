@@ -33,9 +33,7 @@ def formater_message(message: str, when: datetime.datetime) -> str:
     return f"{heure} {message}"
 
 
-def afficher_etape(
-    message: str, when: datetime.datetime | None = None
-) -> str:
+def afficher_etape(message: str, when: datetime.datetime | None = None) -> str:
     """Affiche un message d'étape horodaté sur la sortie standard.
 
     Suit le motif du cours avec when=None par défaut pour que l'heure soit
@@ -113,7 +111,15 @@ def tables_base(url: str = config.DB_URL) -> list[str]:
 
 
 def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
-    """Donne le nom des colonnes d'une table, vide si elle n'existe pas."""
+    """Donne le nom des colonnes d'une table, vide si elle n'existe pas.
+
+    Args:
+        nom (str): Nom de la table SQL à inspecter.
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        list[str]: Noms des colonnes ou liste vide si la table est absente.
+    """
     engine = create_engine(url)
     inspecteur = inspect(engine)
     noms = []
@@ -313,6 +319,15 @@ def filtrer_communes(
     Une liste vide de départements signifie « toute la France ». Les
     tranches, elles, sont toutes cochées au départ : n'en cocher aucune
     ne garde aucune commune.
+
+    Args:
+        communes (pd.DataFrame): Table des communes avec métadonnées.
+        departements (list[str]): Liste des codes de départements à inclure.
+        tranches (list[str]): Liste des libellés de tranches de taille.
+        exclure_annexees (bool): True pour exclure l'Alsace-Moselle.
+
+    Returns:
+        pd.DataFrame: Communes filtrées selon les critères utilisateurs.
     """
     masque = pd.Series(True, index=communes.index)
     if departements:
@@ -338,6 +353,13 @@ def filtrer_morts(
 
     Les soldats suivent ainsi tous les filtres des communes, et leur
     nombre est celui du résumé.
+
+    Args:
+        soldats (pd.DataFrame): Fiches individuelles des soldats.
+        communes (pd.DataFrame): Communes actuellement filtrées.
+
+    Returns:
+        pd.DataFrame: Soldats dont le code INSEE figure parmi les communes.
     """
     return soldats[soldats["code_insee"].isin(communes["code_insee"])]
 
@@ -347,6 +369,12 @@ def taux_global(communes: pd.DataFrame) -> float:
 
     Taux pondéré par la population, et non moyenne des taux : sinon un
     hameau de 50 habitants pèserait autant que Paris.
+
+    Args:
+        communes (pd.DataFrame): Communes considérées avec morts et pop_1911.
+
+    Returns:
+        float: Taux global pondéré pour 1 000 habitants.
     """
     population = communes["pop_1911"].sum()
     if not population:
@@ -355,7 +383,14 @@ def taux_global(communes: pd.DataFrame) -> float:
 
 
 def morts_par_annee(soldats: pd.DataFrame) -> pd.DataFrame:
-    """Compte les morts de chaque année de la guerre, même sans mort."""
+    """Compte les morts de chaque année de la guerre, même sans mort.
+
+    Args:
+        soldats (pd.DataFrame): Soldats avec colonne annee_deces.
+
+    Returns:
+        pd.DataFrame: DataFrame avec colonnes annee et morts.
+    """
     annees = range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1)
     comptage = soldats["annee_deces"].value_counts()
     comptage = comptage.reindex(annees, fill_value=0)
@@ -368,6 +403,12 @@ def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
     Le taux est pondéré par la population (total des morts sur total des
     habitants) : il compare des groupes de Français, pas des moyennes de
     communes.
+
+    Args:
+        communes (pd.DataFrame): Communes avec pop_1911 et morts.
+
+    Returns:
+        pd.DataFrame: Statistiques agrégées par tranche de population.
     """
     bornes = [minimum for minimum, _ in config.TRANCHES_POPULATION.values()]
     tranche = pd.cut(
@@ -388,8 +429,11 @@ def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
 
 
 def liste_des_mois() -> list[str]:
-    """Donne les mois de la guerre, d'août 1914 à décembre 1919, sous la
-    forme « 1914-08 »."""
+    """Donne les mois de la guerre, d'août 1914 à décembre 1919.
+
+    Returns:
+        list[str]: Mois ordonnés au format « AAAA-MM ».
+    """
     mois = []
     for annee in range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1):
         for numero in range(1, 13):
@@ -409,6 +453,13 @@ def morts_par_mois(
 
     Chaque département a une ligne pour chaque mois, même sans mort : la
     carte animée doit montrer tous les départements à chaque image.
+
+    Args:
+        soldats (pd.DataFrame): Soldats avec deces par mois et département.
+        communes (pd.DataFrame): Communes sélectionnées pour la population.
+
+    Returns:
+        pd.DataFrame: Table [departement, mois, morts, taux] pour l'animation.
     """
     # Population de 1911 de chaque département, d'après les communes retenues
     population = communes.groupby("departement")["pop_1911"].sum()
@@ -475,8 +526,8 @@ def ruralite_par_departement(communes: pd.DataFrame) -> pd.DataFrame:
     totaux["part_rurale"] = (
         100.0 * totaux["pop_rurale"] / totaux["pop_totale"]
     ).fillna(0.0)
-    totaux["taux"] = (
-        1000.0 * totaux["morts"] / totaux["pop_totale"]
-    ).fillna(0.0)
+    totaux["taux"] = (1000.0 * totaux["morts"] / totaux["pop_totale"]).fillna(
+        0.0
+    )
     totaux["departement"] = totaux["departement"].astype(str)
     return totaux[colonnes]

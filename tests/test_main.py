@@ -25,8 +25,16 @@ def test_creer_app(
     soldats: pd.DataFrame,
     contours: dict[str, dict[str, Any]],
 ) -> None:
-    """L'application Dash est créée avec une mise en page et trois
-    callbacks : celui des pages, celui des filtres et le face-à-face."""
+    """L'application Dash est créée avec une mise en page et trois callbacks.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        soldats (pd.DataFrame): Soldats de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     app = creer_app(communes, soldats, contours)
     assert isinstance(app, Dash)
     assert app.layout is not None
@@ -34,7 +42,14 @@ def test_creer_app(
 
 
 def test_lire_table(tmp_path: Path) -> None:
-    """Une table écrite dans la base est relue à l'identique."""
+    """Une table écrite dans la base est relue à l'identique.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     url = f"sqlite:///{tmp_path / 'test.sqlite'}"
     table = pd.DataFrame({"code_insee": ["50129"], "taux": [28.2]})
     enregistrer_tables({"communes": table}, url)
@@ -42,7 +57,14 @@ def test_lire_table(tmp_path: Path) -> None:
 
 
 def test_lire_contours(tmp_path: Path) -> None:
-    """Les contours compressés sont rangés par code INSEE."""
+    """Les contours compressés sont rangés par code INSEE.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     geometrie = {"type": "Point", "coordinates": [-1.62, 49.64]}
     geojson = {
         "type": "FeatureCollection",
@@ -107,7 +129,17 @@ def test_routage(
     contours: dict[str, dict[str, Any]],
     cas: tuple[str, str, str],
 ) -> None:
-    """Le routage affiche la bonne page ou l'erreur 404 selon l'URL."""
+    """Le routage affiche la bonne page ou l'erreur 404 selon l'URL.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        soldats (pd.DataFrame): Soldats de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+        cas (tuple[str, str, str]): Triplet (url, lien_attendu, texte_attendu).
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     adresse, lien_attendu, texte_attendu = cas
     app = creer_app(communes, soldats, contours)
     callback_routage = next(
@@ -127,6 +159,14 @@ def test_routage(
         assert not liens_actifs
 
     def texte_composant(composant: object) -> str:
+        """Extrait récursivement le texte d'un composant Dash.
+
+        Args:
+            composant (object): Composant Dash ou sous-arbre.
+
+        Returns:
+            str: Texte cumulé.
+        """
         if isinstance(composant, str):
             return composant
         if isinstance(composant, list):
@@ -145,7 +185,13 @@ def test_demarrage_hors_ligne(monkeypatch: pytest.MonkeyPatch) -> None:
     Returns:
         None: Aucune valeur renvoyée.
     """
+
     def interdire_reseau(*_args: object, **_kwargs: object) -> None:
+        """Interdit formellement les requêtes sortantes.
+
+        Returns:
+            None: Déclenche toujours une exception RuntimeError.
+        """
         raise RuntimeError("Aucun appel réseau autorisé en mode hors ligne")
 
     monkeypatch.setattr(requests, "get", interdire_reseau)

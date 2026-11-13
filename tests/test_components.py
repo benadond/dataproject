@@ -37,7 +37,15 @@ from src.utils.common_functions import morts_par_mois
 def test_carte(
     communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
-    """La carte vise la France, avec les contours et une légende titrée."""
+    """La carte vise la France, avec les contours et une légende titrée.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     carte = creer_carte(communes, contours)
     assert carte.location == [CENTRE_FRANCE["lat"], CENTRE_FRANCE["lon"]]
     assert carte.options["zoom"] == ZOOM_FRANCE
@@ -49,7 +57,15 @@ def test_carte(
 def test_carte_recentree(
     communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
-    """Recentrée, la carte vise le milieu des communes affichées."""
+    """Recentrée, la carte vise le milieu des communes affichées.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     carte = creer_carte(communes.iloc[[1, 3]], contours, recentrer=True)
     # Milieu de Cherbourg (49.64, -1.62) et de L'Abergement (46.15, 4.93)
     assert carte.location == pytest.approx([47.895, 1.655])
@@ -59,7 +75,15 @@ def test_carte_recentree(
 def test_contours(
     communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
-    """Un contour par commune, avec ce qu'affiche l'infobulle."""
+    """Un contour par commune, avec ce qu'affiche l'infobulle.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     geojson = creer_contours(communes, contours)
     assert len(geojson["features"]) == 4
     paris = geojson["features"][0]
@@ -71,7 +95,14 @@ def test_contours(
 
 def test_taux_departements(communes: pd.DataFrame) -> None:
     """Le taux d'un département est pondéré par la population de ses
-    communes."""
+    communes.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     communes.loc[3, "departement"] = "50"
     taux = taux_departements(communes)
     # (1 350 + 20) morts pour (47 924 + 400) habitants
@@ -80,7 +111,14 @@ def test_taux_departements(communes: pd.DataFrame) -> None:
 
 
 def test_dictionnaire_departements(communes: pd.DataFrame) -> None:
-    """Le dictionnaire associe à chaque département sa couleur et son taux."""
+    """Le dictionnaire associe à chaque département sa couleur et son taux.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     communes.loc[3, "departement"] = "50"
     departements = dictionnaire_departements(communes)
     assert departements["50"]["couleur"] == PALETTE[2]
@@ -92,7 +130,15 @@ def test_contours_couleur_departement(
     communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
     """Deux communes d'un même département partagent le style de leur
-    département dans le dictionnaire JavaScript."""
+    département dans le dictionnaire JavaScript.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     communes.loc[3, "departement"] = "50"
     deps = dictionnaire_departements(communes)
     assert deps["50"]["taux"] == "28.4"
@@ -110,7 +156,15 @@ def test_contours_couleur_departement(
 def test_carte_detail_au_zoom(
     communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
-    """À partir de ZOOM_DETAIL, la carte passe aux couleurs des communes."""
+    """À partir de ZOOM_DETAIL, la carte passe aux couleurs des communes.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     page = creer_carte(communes, contours).get_root().render()
     assert f"getZoom() >= {ZOOM_DETAIL}" in page
     assert "couleur_commune" in page
@@ -119,13 +173,25 @@ def test_carte_detail_au_zoom(
 def test_contours_absents(
     communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
-    """Une commune sans contour connu est simplement laissée de côté."""
+    """Une commune sans contour connu est simplement laissée de côté.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     del contours["50129"]
     assert len(creer_contours(communes, contours)["features"]) == 3
 
 
 def test_couleur() -> None:
-    """Une couleur par tranche de 10, la plus foncée au-delà de 80."""
+    """Une couleur par tranche de 10, la plus foncée au-delà de 80.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     assert couleur(0) == PALETTE[0]
     assert couleur(9.9) == PALETTE[0]
     assert couleur(10) == PALETTE[1]
@@ -134,7 +200,14 @@ def test_couleur() -> None:
 
 
 def test_histogramme(communes: pd.DataFrame) -> None:
-    """L'histogramme a des axes nommés."""
+    """L'histogramme a des axes nommés.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     figure = creer_histogramme(communes)
     assert figure.layout.xaxis.title.text == "Morts pour 1 000 habitants"
     assert figure.layout.yaxis.title.text == "Nombre de communes"
@@ -143,13 +216,27 @@ def test_histogramme(communes: pd.DataFrame) -> None:
 
 
 def test_histogramme_taux_national(communes: pd.DataFrame) -> None:
-    """Le taux national est marqué par une ligne verticale."""
+    """Le taux national est marqué par une ligne verticale.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     figure = creer_histogramme(communes, 30.3)
     assert figure.layout.shapes[0].x0 == 30.3
 
 
 def test_morts_par_annee(soldats: pd.DataFrame) -> None:
-    """Une barre par année de la guerre."""
+    """Une barre par année de la guerre.
+
+    Args:
+        soldats (pd.DataFrame): Soldats de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     figure = creer_morts_par_annee(soldats)
     assert list(figure.data[0].x) == [1914, 1915, 1916, 1917, 1918, 1919]
 
@@ -159,7 +246,16 @@ def test_graphiques_vides(
     soldats: pd.DataFrame,
     contours: dict[str, dict[str, Any]],
 ) -> None:
-    """Un filtre qui ne garde aucune commune ne fait pas planter."""
+    """Un filtre qui ne garde aucune commune ne fait pas planter.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        soldats (pd.DataFrame): Soldats de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     aucune = communes.iloc[0:0]
     carte = creer_carte(aucune, contours, recentrer=True)
     assert carte.get_root().render()
@@ -173,7 +269,14 @@ def test_graphiques_vides(
 
 
 def test_creer_ruralite(communes: pd.DataFrame) -> None:
-    """Le graphique de ruralité trace les départements et une tendance."""
+    """Le graphique de ruralité trace les départements et une tendance.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     figure = creer_ruralite(communes)
     assert len(figure.data) >= 1
     # Trace 0 : points des départements
@@ -185,15 +288,97 @@ def test_creer_ruralite(communes: pd.DataFrame) -> None:
 
 
 def test_creer_ruralite_vide(communes: pd.DataFrame) -> None:
-    """Une table vide génère un nuage vide sans exception."""
+    """Une table vide génère un nuage vide sans exception.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     figure = creer_ruralite(communes.iloc[0:0])
     assert len(figure.data[0].x) == 0
     assert figure.layout.xaxis.range == (0, 100)
     assert figure.layout.yaxis.range == (0, 60)
 
 
+def test_ruralite_droite_tendance_et_correlation() -> None:
+    """Vérifie le tracé de la régression OLS et l'annotation de corrélation.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    # 4 départements avec des parts rurales et taux contrastés
+    df = pd.DataFrame(
+        [
+            # Dép 01: 100% rural, taux = 40
+            {
+                "code_insee": "01001",
+                "departement": "01",
+                "pop_1911": 1000,
+                "morts": 40,
+            },
+            # Dép 02: 100% rural, taux = 30
+            {
+                "code_insee": "02001",
+                "departement": "02",
+                "pop_1911": 1000,
+                "morts": 30,
+            },
+            # Dép 75: 0% rural, taux = 20
+            {
+                "code_insee": "75001",
+                "departement": "75",
+                "pop_1911": 50000,
+                "morts": 1000,
+            },
+            # Dép 69: 25% rural, taux = 25
+            {
+                "code_insee": "69001",
+                "departement": "69",
+                "pop_1911": 1000,
+                "morts": 25,
+            },
+            {
+                "code_insee": "69002",
+                "departement": "69",
+                "pop_1911": 3000,
+                "morts": 75,
+            },
+        ]
+    )
+    fig = creer_ruralite(df)
+    # Trace 0 = nuage scatter, Trace 1 = droite de régression OLS
+    assert len(fig.data) == 2
+    trace_ols = fig.data[1]
+    assert trace_ols.name == "Tendance"
+    assert trace_ols.mode == "lines"
+    assert trace_ols.line.dash == "dot"
+    # Vérification présence de l'annotation de corrélation
+    annotations = [
+        str(a.text)
+        for a in fig.layout.annotations
+        if "Corrélation" in str(a.text)
+    ]
+    assert len(annotations) == 1
+    assert "r = +" in annotations[0]
+
+    # Cas avec 1 seul département : pas de droite de tendance
+    df_un_dep = df[df["departement"] == "01"]
+    fig_un = creer_ruralite(df_un_dep)
+    assert len(fig_un.data) == 1
+    assert not fig_un.layout.annotations
+
+
 def test_barres_tranches(communes: pd.DataFrame) -> None:
-    """Une barre par taille de commune, de la plus petite à la plus grande."""
+    """Une barre par taille de commune, de la plus petite à la plus grande.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     figure = creer_barres_tranches(communes)
     assert list(figure.data[0].x) == [
         "Moins de 500 hab.",
@@ -205,14 +390,22 @@ def test_barres_tranches(communes: pd.DataFrame) -> None:
 
 
 def test_libelle_departement() -> None:
-    """Le zéro est remis devant les codes à un chiffre seulement."""
+    """Le zéro est remis devant les codes à un chiffre seulement.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     assert libelle_departement("1") == "01"
     assert libelle_departement("75") == "75"
     assert libelle_departement("2A") == "2A"
 
 
 def test_filtres_tries() -> None:
-    """Les départements sont triés comme on les lit : 01, 02, 10."""
+    """Les départements sont triés comme on les lit : 01, 02, 10.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     filtres = creer_filtres(["10", "2", "1"])
     menu = next(
         enfant
@@ -225,28 +418,43 @@ def test_filtres_tries() -> None:
 
 
 def test_navbar() -> None:
-    """Un lien par page, seul celui de la page affichée est mis en valeur."""
+    """Un lien par page, seul celui de la page affichée est mis en valeur.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     liens = creer_navbar("/about").children[1].children
     assert [lien.href for lien in liens] == list(PAGES)
     assert [lien.className for lien in liens] == ["", "", "lien-actif"]
 
 
-
 def test_libelle_mois() -> None:
-    """Le panneau affiche les mois en toutes lettres."""
+    """Le panneau affiche les mois en toutes lettres.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     assert libelle_mois("1914-08") == "août 1914"
     assert libelle_mois("1919-12") == "décembre 1919"
 
 
 def test_pas_mensuel_sans_mort() -> None:
-    """Sans aucun mort, l'échelle garde une largeur non nulle."""
+    """Sans aucun mort, l'échelle garde une largeur non nulle.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     tableau = pd.DataFrame({"taux": [0.0, 0.0]})
     assert pas_mensuel(tableau) == 1.0 / len(PALETTE)
 
 
 def test_couleurs_par_mois() -> None:
     """Chaque département reçoit une couleur par mois, dans l'ordre des
-    mois, la dernière au-delà du haut de l'échelle."""
+    mois, la dernière au-delà du haut de l'échelle.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     tableau = pd.DataFrame(
         {
             "departement": ["50", "50", "75"],
@@ -266,7 +474,16 @@ def test_carte_avec_animation(
     contours: dict[str, dict[str, Any]],
 ) -> None:
     """Avec les morts de chaque mois, la carte reçoit le panneau de lecture,
-    d'août 1914 à décembre 1919."""
+    d'août 1914 à décembre 1919.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        soldats (pd.DataFrame): Soldats de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     carte = creer_carte(
         communes, contours, morts_du_mois=morts_par_mois(soldats, communes)
     )
@@ -280,6 +497,14 @@ def test_carte_avec_animation(
 def test_carte_sans_animation(
     communes: pd.DataFrame, contours: dict[str, dict[str, Any]]
 ) -> None:
-    """Sans les morts de chaque mois, la carte reste celle du bilan."""
+    """Sans les morts de chaque mois, la carte reste celle du bilan.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     page = creer_carte(communes, contours).get_root().render()
     assert "animation-mois" not in page

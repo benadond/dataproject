@@ -7,13 +7,25 @@ import config
 
 
 def creer_section(titre: str, contenu: list[Component]) -> html.Section:
-    """Une partie de la page, avec son titre."""
+    """Une partie de la page, avec son titre.
+
+    Args:
+        titre (str): Titre de la section H2.
+        contenu (list[Component]): Liste des composants enfants.
+
+    Returns:
+        html.Section: Section HTML stylisée.
+    """
     return html.Section([html.H2(titre), *contenu], className="bloc")
 
 
 def creer_page_about() -> html.Main:
     """Crée la page qui explique comment le taux est calculé et ce qu'il
-    faut garder en tête pour le lire."""
+    faut garder en tête pour le lire.
+
+    Returns:
+        html.Main: Contenu principal de la page À propos.
+    """
     return html.Main(
         [
             creer_section(

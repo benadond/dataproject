@@ -15,17 +15,32 @@ from src.utils.get_data import (
 
 
 def requete_impossible(*_args: object, **_kwargs: object) -> None:
-    """Simule une requête qui échoue faute de réseau."""
+    """Simule une requête qui échoue faute de réseau.
+
+    Returns:
+        None: Lève toujours une exception ConnectionError.
+    """
     raise requests.ConnectionError("réseau absent")
 
 
 def reponse_introuvable(*_args: object, **_kwargs: object) -> SimpleNamespace:
-    """Simule une réponse 404."""
+    """Simule une réponse 404.
+
+    Returns:
+        SimpleNamespace: Objet réponse factice avec code HTTP 404.
+    """
     return SimpleNamespace(status_code=404, content=b"")
 
 
 def test_fichier_existant_non_retelecharge(tmp_path: Path) -> None:
-    """Un fichier déjà présent n'est pas retéléchargé."""
+    """Un fichier déjà présent n'est pas retéléchargé.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     fichier = tmp_path / "donnees.csv"
     fichier.write_text("a;b\n1;2\n", encoding="utf8")
     assert telecharger_fichier("http://adresse.invalide", fichier)
@@ -35,7 +50,15 @@ def test_fichier_existant_non_retelecharge(tmp_path: Path) -> None:
 def test_url_injoignable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Une URL injoignable ne crée aucun fichier."""
+    """Une URL injoignable ne crée aucun fichier.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+        monkeypatch (pytest.MonkeyPatch): Outil de substitution pytest.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     monkeypatch.setattr(requests, "get", requete_impossible)
     destination = tmp_path / "absent.csv"
     assert not telecharger_fichier("http://adresse.invalide", destination)
@@ -45,7 +68,15 @@ def test_url_injoignable(
 def test_fichier_introuvable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Une réponse 404 ne crée aucun fichier."""
+    """Une réponse 404 ne crée aucun fichier.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+        monkeypatch (pytest.MonkeyPatch): Outil de substitution pytest.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     monkeypatch.setattr(requests, "get", reponse_introuvable)
     destination = tmp_path / "absent.csv"
     assert not telecharger_fichier("http://adresse.invalide", destination)
@@ -105,6 +136,15 @@ def test_archive_manquante_retelechargee(
     appels_telechargement: list[str] = []
 
     def simuler_telechargement(url: str, chemin_zip: Path) -> bool:
+        """Simule le téléchargement d'un zip.
+
+        Args:
+            url (str): URL source.
+            chemin_zip (Path): Chemin de destination.
+
+        Returns:
+            bool: Toujours True.
+        """
         appels_telechargement.append(url)
         chemin_zip.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(chemin_zip, "w") as archive:

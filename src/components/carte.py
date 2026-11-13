@@ -61,7 +61,14 @@ STYLE_INFOBULLE = (
 
 
 def couleur(taux: float) -> str:
-    """Donne la couleur de la tranche du taux, la dernière au-delà de 80."""
+    """Donne la couleur de la tranche du taux, la dernière au-delà de 80.
+
+    Args:
+        taux (float): Taux de mortalité pour 1 000 habitants.
+
+    Returns:
+        str: Code hexadécimal de la couleur associée.
+    """
     return PALETTE[min(int(taux // PAS), len(PALETTE) - 1)]
 
 
@@ -71,6 +78,12 @@ def taux_departements(communes: pd.DataFrame) -> dict[str, float]:
 
     Taux pondéré par la population, comme taux_global : la moyenne des
     taux ferait peser un hameau autant qu'une ville.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées avec morts et pop_1911.
+
+    Returns:
+        dict[str, float]: Dictionnaire {code_departement: taux_pondere}.
     """
     totaux = communes.groupby("departement")[["morts", "pop_1911"]].sum()
     taux = 1000 * totaux["morts"] / totaux["pop_1911"]
@@ -80,7 +93,14 @@ def taux_departements(communes: pd.DataFrame) -> dict[str, float]:
 def dictionnaire_departements(
     communes: pd.DataFrame,
 ) -> dict[str, dict[str, str]]:
-    """Associe à chaque département sa couleur et son taux formaté."""
+    """Associe à chaque département sa couleur et son taux formaté.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées.
+
+    Returns:
+        dict[str, dict[str, str]]: Dictionnaire des attributs graphiques.
+    """
     taux_dep = taux_departements(communes)
     return {
         str(dep): {"couleur": couleur(val), "taux": f"{val:.1f}"}
@@ -94,7 +114,15 @@ def creer_contours(
     """Assemble le GeoJSON des communes affichées, avec ce qu'on montre
     au survol et leurs deux couleurs : celle du taux de leur département,
     pour lire la France département par département, et celle de leur
-    propre taux, pour le détail quand on zoome."""
+    propre taux, pour le détail quand on zoome.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées.
+        contours (dict[str, dict[str, Any]]): Géométries GeoJSON par code.
+
+    Returns:
+        dict[str, Any]: Structure GeoJSON FeatureCollection enrichie.
+    """
     elements = []
     for index, commune in enumerate(communes.to_dict("records")):
         code = commune["code_insee"]
@@ -373,6 +401,16 @@ class CouleursSelonZoom(MacroElement):
         communes: folium.GeoJson,
         departements: dict[str, dict[str, str]],
     ) -> None:
+        """Initialise le macro-composant folium de transition de zoom.
+
+        Args:
+            carte (folium.Map): Carte folium parente.
+            communes (folium.GeoJson): Couche GeoJson des communes.
+            departements (dict[str, dict[str, str]]): Couleurs départementales.
+
+        Returns:
+            None: Aucune valeur renvoyée.
+        """
         cast(Any, super()).__init__()
         self.carte = carte
         self.communes = communes
@@ -387,7 +425,16 @@ def ajouter_communes(
     geojson: dict[str, Any],
     departements: dict[str, dict[str, str]],
 ) -> folium.GeoJson:
-    """Ajoute les contours colorés et leur infobulle à la carte."""
+    """Ajoute les contours colorés et leur infobulle à la carte.
+
+    Args:
+        carte (folium.Map): Carte folium sur laquelle ajouter les contours.
+        geojson (dict[str, Any]): FeatureCollection GeoJSON des communes.
+        departements (dict[str, dict[str, str]]): Couleurs des départements.
+
+    Returns:
+        folium.GeoJson: Couche GeoJSON ajoutée à la carte.
+    """
     communes = folium.GeoJson(
         geojson,
         # Bordure de la couleur de la commune : de loin, des milliers de traits
@@ -423,7 +470,14 @@ def ajouter_communes(
 
 
 def libelle_mois(cle: str) -> str:
-    """Écrit « 1914-08 » sous la forme « août 1914 »."""
+    """Écrit « 1914-08 » sous la forme « août 1914 ».
+
+    Args:
+        cle (str): Clé de mois au format AAAA-MM.
+
+    Returns:
+        str: Libellé en français (ex. « août 1914 »).
+    """
     annee, numero = cle.split("-")
     return f"{NOMS_DES_MOIS[int(numero) - 1]} {annee}"
 
@@ -431,11 +485,17 @@ def libelle_mois(cle: str) -> str:
 def pas_mensuel(morts_du_mois: pd.DataFrame) -> float:
     """Donne la largeur d'une tranche de couleur pour les taux du mois.
 
-    Le haut de l'échelle est le 98e centile, et non le maximum : sinon
-    août et septembre 1914 écrasent l'échelle et les autres mois paraissent
-    pâles. Il est le même pour tous les mois, pour qu'on puisse les
-    comparer.
+    Le haut de l'échelle est fixé au 98e centile plutôt qu'au maximum :
+    août et septembre 1914 écraseraient sinon l'échelle et rendraient
+    tous les autres mois uniformément pâles.
+
+    Args:
+        morts_du_mois (pd.DataFrame): Données mensuelles par département.
+
+    Returns:
+        float: Largeur numérique de chaque intervalle de couleur.
     """
+    # Le 98e centile préserve le contraste visuel sur l'ensemble du conflit
     plafond = float(morts_du_mois["taux"].quantile(0.98))
     if plafond <= 0:
         plafond = 1.0
@@ -446,7 +506,15 @@ def couleurs_par_mois(
     morts_du_mois: pd.DataFrame, pas: float
 ) -> dict[str, list[str]]:
     """Range, pour chaque département, la couleur de chacun de ses mois,
-    dans l'ordre des mois."""
+    dans l'ordre des mois.
+
+    Args:
+        morts_du_mois (pd.DataFrame): Taux mensuels par département.
+        pas (float): Pas d'incrément de couleur calculé.
+
+    Returns:
+        dict[str, list[str]]: Séquence chronologique des couleurs par dep.
+    """
     tableau = morts_du_mois.sort_values(["departement", "mois"])
     departements: list[str] = tableau["departement"].to_list()
     taux: list[float] = tableau["taux"].to_list()
@@ -652,6 +720,16 @@ class AnimationMensuelle(MacroElement):
         communes: folium.GeoJson,
         morts_du_mois: pd.DataFrame,
     ) -> None:
+        """Initialise le macro-composant d'animation temporelle mensuelle.
+
+        Args:
+            carte (folium.Map): Carte folium parente.
+            communes (folium.GeoJson): Couche GeoJson des communes.
+            morts_du_mois (pd.DataFrame): Taux mensuels par département.
+
+        Returns:
+            None: Aucune valeur renvoyée.
+        """
         cast(Any, super()).__init__()
         self.carte = carte
         self.communes = communes
@@ -676,7 +754,15 @@ class AnimationMensuelle(MacroElement):
 def preparer_metadonnees_mensuelles(
     morts_du_mois: pd.DataFrame,
 ) -> tuple[list[str], list[str], list[str], list[str]]:
-    """Prépare libellés, totaux, événements et départements par mois."""
+    """Prépare libellés, totaux, événements et départements par mois.
+
+    Args:
+        morts_du_mois (pd.DataFrame): Taux mensuels par département.
+
+    Returns:
+        tuple[list[str], list[str], list[str], list[str]]: Libellés, totaux,
+        événements historiques et département record par mois.
+    """
     totaux_par_mois = morts_du_mois.groupby("mois")["morts"].sum()
     libelles: list[str] = []
     totaux: list[str] = []
@@ -689,9 +775,7 @@ def preparer_metadonnees_mensuelles(
         evenements.append(EVENEMENTS.get(mois_str, ""))
         sous_table = morts_du_mois[morts_du_mois["mois"] == mois_str]
         if not sous_table.empty and sous_table["morts"].sum() > 0:
-            ligne_max = sous_table.sort_values(
-                "taux", ascending=False
-            ).iloc[0]
+            ligne_max = sous_table.sort_values("taux", ascending=False).iloc[0]
             dep_max = str(ligne_max["departement"])
             top_deps.append(f"Dép. le plus touché : {dep_max}")
         else:

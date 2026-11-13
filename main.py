@@ -85,9 +85,7 @@ def preparer_donnees() -> None:
                 config.CONTOURS_DEPARTEMENTS_FILE,
             )
     except Exception as erreur:
-        afficher_etape(
-            f"Erreur lors de la préparation des données : {erreur}"
-        )
+        afficher_etape(f"Erreur lors de la préparation des données : {erreur}")
         afficher_etape(
             "Relancez le programme après avoir vérifié les données et la "
             "connexion"

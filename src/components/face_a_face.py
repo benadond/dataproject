@@ -116,8 +116,10 @@ def _stats_soldats(s: pd.DataFrame, morts: int, pop: int) -> dict[str, Any]:
         dict[str, Any]: Dictionnaire avec âge médian et profils annuels.
     """
     ages = s["age"].dropna()
-    comptes = s["annee_deces"].value_counts().reindex(
-        range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1), fill_value=0
+    comptes = (
+        s["annee_deces"]
+        .value_counts()
+        .reindex(range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1), fill_value=0)
     )
     return {
         "age_median": float(ages.median()) if not ages.empty else None,
@@ -396,7 +398,17 @@ def creer_graph_tranches_face(
 def _alerte_alsace(
     code_a: str, code_b: str, nom_a: str, nom_b: str
 ) -> html.P | None:
-    """Signale avec prudence la présence d'un département annexé."""
+    """Signale avec prudence la présence d'un département annexé.
+
+    Args:
+        code_a (str): Code du territoire A.
+        code_b (str): Code du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P | None: Paragraphe d'avertissement ou None si non concerné.
+    """
     annexes = {"67", "68", "57"}
     concernes: list[str] = []
     if code_a in annexes:
@@ -420,7 +432,17 @@ def _comparer_taux(
     nom_a: str,
     nom_b: str,
 ) -> html.P:
-    """Compare les taux de mortalité des deux territoires."""
+    """Compare les taux de mortalité des deux territoires.
+
+    Args:
+        stats_a (dict[str, Any]): Statistiques du territoire A.
+        stats_b (dict[str, Any]): Statistiques du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P: Paragraphe HTML comparant les taux.
+    """
     taux_a = stats_a["taux"]
     taux_b = stats_b["taux"]
     if taux_a >= taux_b > 0:
@@ -461,7 +483,17 @@ def _comparer_annees(
     nom_a: str,
     nom_b: str,
 ) -> html.P:
-    """Compare l'année record et la part des pertes en 1914."""
+    """Compare l'année record et la part des pertes en 1914.
+
+    Args:
+        stats_a (dict[str, Any]): Statistiques du territoire A.
+        stats_b (dict[str, Any]): Statistiques du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P: Paragraphe HTML comparant les profils chronologiques.
+    """
     annee_a = stats_a.get("annee_max") or 1914
     annee_b = stats_b.get("annee_max") or 1914
     part_1914_a = f"{stats_a['part_1914']:.1f} %".replace(".", ",")
@@ -487,7 +519,17 @@ def _comparer_ruralite(
     nom_a: str,
     nom_b: str,
 ) -> html.P:
-    """Compare la part rurale des deux territoires."""
+    """Compare la part rurale des deux territoires.
+
+    Args:
+        stats_a (dict[str, Any]): Statistiques du territoire A.
+        stats_b (dict[str, Any]): Statistiques du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P: Paragraphe HTML comparant la ruralité.
+    """
     rur_a = stats_a["part_rurale"]
     rur_b = stats_b["part_rurale"]
     ecart = f"{abs(rur_a - rur_b):.1f}".replace(".", ",")

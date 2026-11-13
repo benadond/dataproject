@@ -9,7 +9,14 @@ from src.utils.common_functions import taux_par_tranche
 
 
 def creer_barres_tranches(communes: pd.DataFrame) -> Figure:
-    """Compare le taux de morts des villages, des bourgs et des villes."""
+    """Compare le taux de morts des villages, des bourgs et des villes.
+
+    Args:
+        communes (pd.DataFrame): Données agrégées des communes.
+
+    Returns:
+        Figure: Diagramme en barres Plotly avec les 4 tranches de population.
+    """
     figure = px.bar(
         taux_par_tranche(communes),
         x="tranche",

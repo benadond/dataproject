@@ -14,7 +14,14 @@ VALEUR_EXCLURE = "exclure"
 
 
 def libelle_departement(code: str) -> str:
-    """Remet le zéro devant les codes à un chiffre (1 devient 01)."""
+    """Remet le zéro devant les codes à un chiffre (1 devient 01).
+
+    Args:
+        code (str): Code département brut.
+
+    Returns:
+        str: Code sur 2 caractères minimum (ex. « 01 »).
+    """
     return code.zfill(2)
 
 

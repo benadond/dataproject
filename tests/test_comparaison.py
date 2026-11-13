@@ -22,7 +22,14 @@ from src.pages.comparaison.layout import (
 
 def texte(composant: Any) -> str:
     """Le texte d'un composant Dash, sans les balises, espaces fines
-    remplacées par des espaces ordinaires."""
+    remplacées par des espaces ordinaires.
+
+    Args:
+        composant (object): Composant Dash à analyser.
+
+    Returns:
+        str: Texte extrait.
+    """
     if isinstance(composant, str):
         return composant.replace(" ", " ")
     if isinstance(composant, list):
@@ -31,7 +38,14 @@ def texte(composant: Any) -> str:
 
 
 def identifiants(composant: Any) -> list[str]:
-    """Les identifiants de tous les composants, dans l'ordre de la page."""
+    """Les identifiants de tous les composants, dans l'ordre de la page.
+
+    Args:
+        composant (object): Composant Dash à analyser.
+
+    Returns:
+        list[str]: Identifiants extraits.
+    """
     trouves = [composant.id] if getattr(composant, "id", None) else []
     enfants = getattr(composant, "children", None)
     if not isinstance(enfants, list):
@@ -43,7 +57,14 @@ def identifiants(composant: Any) -> list[str]:
 
 
 def test_resumer(communes: pd.DataFrame) -> None:
-    """Le taux global est pondéré par la population."""
+    """Le taux global est pondéré par la population.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     phrase = texte(resumer(communes.iloc[[1, 3]]))
     # (1 350 + 20) morts pour (47 924 + 400) habitants
     assert phrase.startswith("Dans les 2 communes retenues, 1 370 Morts")
@@ -51,12 +72,26 @@ def test_resumer(communes: pd.DataFrame) -> None:
 
 
 def test_resumer_vide(communes: pd.DataFrame) -> None:
-    """Sans commune, le taux vaut zéro au lieu d'une division par zéro."""
+    """Sans commune, le taux vaut zéro au lieu d'une division par zéro.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     assert "0,0 pour 1 000" in texte(resumer(communes.iloc[0:0]))
 
 
 def test_creer_page(communes: pd.DataFrame) -> None:
-    """La page contient les filtres, le résumé, graphiques et face-à-face."""
+    """La page contient les filtres, le résumé, graphiques et face-à-face.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     trouves = identifiants(creer_page(communes))
     assert [
         identifiant
@@ -86,7 +121,11 @@ def test_creer_page(communes: pd.DataFrame) -> None:
 def test_graphique_dans_un_cadre() -> None:
     """Dash 4 force la hauteur d'un graphique à 100 % de son parent et
     oublie sa classe : la hauteur vient donc d'un cadre autour de lui,
-    sans quoi le graphique déborde sur les suivants."""
+    sans quoi le graphique déborde sur les suivants.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     cadre = creer_graphique("histogramme")
     assert getattr(cadre, "className", None) == "graphique"
     assert cadre.children.id == "histogramme"
@@ -104,7 +143,18 @@ def fixture_mettre_a_jour(
     contours: dict[str, dict[str, Any]],
     contours_departements: dict[str, dict[str, Any]],
 ) -> Callable[..., tuple[Any, ...]]:
-    """Le callback des filtres, appelé sans lancer le serveur."""
+    """Le callback des filtres, appelé sans lancer le serveur.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        soldats (pd.DataFrame): Soldats de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+        contours_departements (dict[str, dict[str, Any]]): Contours
+            départementaux de test.
+
+    Returns:
+        Callable[..., Any]: Callback de test.
+    """
     app = Dash(__name__)
     enregistrer_callbacks(
         app, communes, soldats, contours, contours_departements
@@ -123,7 +173,18 @@ def fixture_mettre_a_jour_face_a_face(
     contours: dict[str, dict[str, Any]],
     contours_departements: dict[str, dict[str, Any]],
 ) -> Callable[..., tuple[Any, ...]]:
-    """Le callback du face-à-face, appelé sans lancer le serveur."""
+    """Le callback du face-à-face, appelé sans lancer le serveur.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+        soldats (pd.DataFrame): Soldats de test.
+        contours (dict[str, dict[str, Any]]): Contours de test.
+        contours_departements (dict[str, dict[str, Any]]): Contours
+            départementaux de test.
+
+    Returns:
+        Callable[..., Any]: Callback de test.
+    """
     app = Dash(__name__)
     enregistrer_callbacks(
         app, communes, soldats, contours, contours_departements
@@ -136,7 +197,14 @@ def fixture_mettre_a_jour_face_a_face(
 
 
 def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
-    """Au départ : toute la France sauf l'Alsace-Moselle, carte centrée."""
+    """Au départ : toute la France sauf l'Alsace-Moselle, carte centrée.
+
+    Args:
+        mettre_a_jour (Callable[..., Any]): Callback Dash testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     (
         resume,
         carte,
@@ -172,7 +240,14 @@ def test_mettre_a_jour_par_defaut(mettre_a_jour: Callable[..., Any]) -> None:
 
 def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
     """Un département : tout se restreint à lui et la carte se recentre,
-    mais la ligne de l'histogramme reste le taux de toute la France."""
+    mais la ligne de l'histogramme reste le taux de toute la France.
+
+    Args:
+        mettre_a_jour (Callable[..., Any]): Callback Dash testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     (
         resume,
         carte,
@@ -198,7 +273,14 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
 
 
 def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
-    """Le filtre de taille s'applique à tout, sauf aux barres par taille."""
+    """Le filtre de taille s'applique à tout, sauf aux barres par taille.
+
+    Args:
+        mettre_a_jour (Callable[..., Any]): Callback Dash testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     (
         resume,
         carte,
@@ -221,7 +303,14 @@ def test_mettre_a_jour_tranche(mettre_a_jour: Callable[..., Any]) -> None:
 def test_mettre_a_jour_mode_communes_france(
     mettre_a_jour: Callable[..., Any],
 ) -> None:
-    """En mode Communes sur toute la France, une note prévient du délai."""
+    """En mode Communes sur toute la France, une note prévient du délai.
+
+    Args:
+        mettre_a_jour (Callable[..., Any]): Callback Dash testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     *_, note_carte = mettre_a_jour(None, TOUTES, EXCLURE, MODE_COMMUNES)
     assert "33 000 communes" in note_carte
 
@@ -229,7 +318,14 @@ def test_mettre_a_jour_mode_communes_france(
 def test_mettre_a_jour_mode_detail_vide(
     mettre_a_jour: Callable[..., Any],
 ) -> None:
-    """Si le menu de détail est vidé (None), le mode départements reprend."""
+    """Si le menu de détail est vidé (None), le mode départements reprend.
+
+    Args:
+        mettre_a_jour (Callable[..., Any]): Callback Dash testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     _, carte, *_, note_carte = mettre_a_jour(None, TOUTES, EXCLURE, None)
     assert note_carte == ""
     assert "Paris" in carte
@@ -238,7 +334,14 @@ def test_mettre_a_jour_mode_detail_vide(
 def test_mettre_a_jour_aucune_tranche(
     mettre_a_jour: Callable[..., Any],
 ) -> None:
-    """Aucune taille cochée : aucune commune, et rien ne plante."""
+    """Aucune taille cochée : aucune commune, et rien ne plante.
+
+    Args:
+        mettre_a_jour (Callable[..., Any]): Callback Dash testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     (
         resume,
         carte,
@@ -267,7 +370,15 @@ def test_mettre_a_jour_aucune_tranche(
 def test_face_a_face_nominal(
     mettre_a_jour_face_a_face: Callable[..., Any],
 ) -> None:
-    """La comparaison de deux territoires renvoie chiffres, graphes et obs."""
+    """La comparaison de deux territoires renvoie chiffres, graphes et obs.
+
+    Args:
+        mettre_a_jour_face_a_face (Callable[..., Any]): Callback face-à-face
+            testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     (
         chiffres,
         graph_annees,
@@ -291,7 +402,15 @@ def test_face_a_face_nominal(
 def test_face_a_face_identique(
     mettre_a_jour_face_a_face: Callable[..., Any],
 ) -> None:
-    """Comparer un territoire à lui-même affiche un message adapté."""
+    """Comparer un territoire à lui-même affiche un message adapté.
+
+    Args:
+        mettre_a_jour_face_a_face (Callable[..., Any]): Callback face-à-face
+            testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     *_, obs = mettre_a_jour_face_a_face("75", "75")
     obs_txt = texte(obs)
     assert "Vous comparez" in obs_txt
@@ -301,7 +420,15 @@ def test_face_a_face_identique(
 def test_face_a_face_alsace(
     mettre_a_jour_face_a_face: Callable[..., Any],
 ) -> None:
-    """Un territoire annexé déclenche une note explicative prudente."""
+    """Un territoire annexé déclenche une note explicative prudente.
+
+    Args:
+        mettre_a_jour_face_a_face (Callable[..., Any]): Callback face-à-face
+            testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     *_, obs = mettre_a_jour_face_a_face("67", "75")
     obs_txt = texte(obs)
     assert "Alsace-Moselle" in obs_txt
@@ -311,7 +438,15 @@ def test_face_a_face_alsace(
 def test_face_a_face_france_entiere(
     mettre_a_jour_face_a_face: Callable[..., Any],
 ) -> None:
-    """La France entière peut servir de territoire de référence."""
+    """La France entière peut servir de territoire de référence.
+
+    Args:
+        mettre_a_jour_face_a_face (Callable[..., Any]): Callback face-à-face
+            testé.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     chiffres, _, _, obs = mettre_a_jour_face_a_face("FRANCE", "50")
     chiffres_txt = texte(chiffres)
     assert "France entière" in chiffres_txt

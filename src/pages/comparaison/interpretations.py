@@ -92,6 +92,7 @@ def texte_annees_fixe() -> str:
         "jusqu'à l'Armistice de novembre."
     )
 
+
 TEXTE_CARTE_FIXE = (
     "Les taux les plus élevés se trouvent dans l'Ouest (Bretagne, Mayenne) "
     "et le Massif central et ses bordures (Lozère, Ardèche), tandis que "
@@ -194,7 +195,15 @@ def creer_observation(
 def _rang_departement(
     departement: str, reference: pd.DataFrame | None
 ) -> list[Any]:
-    """Calcule la mention du rang national pour un département donné."""
+    """Calcule la mention du rang national pour un département donné.
+
+    Args:
+        departement (str): Code du département sélectionné.
+        reference (pd.DataFrame | None): Table des communes pour repère.
+
+    Returns:
+        list[Any]: Éléments textuels formatés avec rang national.
+    """
     if reference is None or reference.empty:
         return []
     tot_ref = reference.groupby("departement")[["morts", "pop_1911"]].sum()
@@ -211,7 +220,14 @@ def _rang_departement(
 
 
 def _commune_la_plus_touchee(communes: pd.DataFrame) -> list[Any]:
-    """Identifie la commune avec le taux le plus élevé dans la sélection."""
+    """Identifie la commune avec le taux le plus élevé dans la sélection.
+
+    Args:
+        communes (pd.DataFrame): Communes sélectionnées.
+
+    Returns:
+        list[Any]: Éléments textuels mentionnant la commune record.
+    """
     if "nom" not in communes.columns or communes.empty:
         return []
     commune_max = communes.sort_values("taux", ascending=False).iloc[0]
@@ -231,7 +247,17 @@ def _carte_departements(
     departements: list[str],
     communes_reference: pd.DataFrame | None,
 ) -> list[Any]:
-    """Rédige l'observation pour une sélection de départements."""
+    """Rédige l'observation pour une sélection de départements.
+
+    Args:
+        communes (pd.DataFrame): Communes filtrées.
+        taux_national (float): Taux moyen national de référence.
+        departements (list[str]): Liste des départements sélectionnés.
+        communes_reference (pd.DataFrame | None): Communes de repère.
+
+    Returns:
+        list[Any]: Éléments HTML Dash pour l'observation de la carte.
+    """
     taux_sel = taux_global(communes)
     diff = taux_sel - taux_national
     sens = "de plus" if diff >= 0 else "de moins"
@@ -248,7 +274,14 @@ def _carte_departements(
 
 
 def _carte_france(communes: pd.DataFrame) -> list[Any] | str:
-    """Rédige les taux extrêmes quand aucun département n'est filtré."""
+    """Rédige les taux extrêmes quand aucun département n'est filtré.
+
+    Args:
+        communes (pd.DataFrame): Ensemble des communes nationales.
+
+    Returns:
+        list[Any] | str: Éléments textuels listant les départements extrêmes.
+    """
     totaux = communes.groupby("departement")[["morts", "pop_1911"]].sum()
     taux_dep = (1000 * totaux["morts"] / totaux["pop_1911"]).sort_values(
         ascending=False
@@ -466,7 +499,14 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
 
 
 def _cadence_mensuelle(table: pd.DataFrame) -> list[Any]:
-    """Compare le rythme mensuel moyen des morts en 1914 et 1915."""
+    """Compare le rythme mensuel moyen des morts en 1914 et 1915.
+
+    Args:
+        table (pd.DataFrame): Nombre de morts par année.
+
+    Returns:
+        list[Any]: Éléments textuels comparant les rythmes mensuels.
+    """
     m_1914_series = table.loc[table["annee"] == 1914, "morts"]
     m_1915_series = table.loc[table["annee"] == 1915, "morts"]
     if m_1914_series.empty or m_1915_series.empty:
@@ -493,7 +533,14 @@ def _cadence_mensuelle(table: pd.DataFrame) -> list[Any]:
 
 
 def _age_median_soldats(soldats: pd.DataFrame) -> list[Any]:
-    """Calcule la mention de l'âge médian au décès si la colonne existe."""
+    """Calcule la mention de l'âge médian au décès si la colonne existe.
+
+    Args:
+        soldats (pd.DataFrame): Fiches individuelles des soldats.
+
+    Returns:
+        list[Any]: Éléments textuels avec l'âge médian ou liste vide.
+    """
     if "age" not in soldats.columns:
         return []
     ages = soldats["age"].dropna()

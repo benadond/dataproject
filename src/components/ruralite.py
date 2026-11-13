@@ -71,9 +71,8 @@ def creer_ruralite(communes: pd.DataFrame) -> Figure:
         if x_min != x_max and var_x > 0:
             cov_xy = float(donnees["part_rurale"].cov(donnees["taux"]))
             pente = cov_xy / var_x
-            intercept = (
-                float(donnees["taux"].mean())
-                - pente * float(donnees["part_rurale"].mean())
+            intercept = float(donnees["taux"].mean()) - pente * float(
+                donnees["part_rurale"].mean()
             )
             figure.add_trace(
                 go.Scatter(
