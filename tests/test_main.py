@@ -7,9 +7,10 @@ from typing import Any
 
 import pandas as pd
 import pytest
+import requests
 from dash import Dash
 
-from main import creer_app
+from main import creer_app, preparer_donnees
 from src.utils.clean_data import enregistrer_tables
 from src.utils.common_functions import (
     colonnes_table,
@@ -133,3 +134,20 @@ def test_routage(
         return texte_composant(getattr(composant, "children", ""))
 
     assert texte_attendu in texte_composant(page)
+
+
+def test_demarrage_hors_ligne(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Le démarrage hors ligne fonctionne sans aucun appel réseau.
+
+    Args:
+        monkeypatch (pytest.MonkeyPatch): Outil de substitution pytest.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    def interdire_reseau(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("Aucun appel réseau autorisé en mode hors ligne")
+
+    monkeypatch.setattr(requests, "get", interdire_reseau)
+    # Quand la base est présente, aucun appel réseau n'est effectué
+    preparer_donnees()
