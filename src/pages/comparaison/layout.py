@@ -7,7 +7,6 @@ from typing import Any
 import pandas as pd
 from dash import Dash, dcc, html
 from dash.dependencies import Input, Output
-from dash.development.base_component import Component
 
 import config
 from src.components.barres_tranches import creer_barres_tranches
@@ -107,8 +106,8 @@ def resumer(communes: pd.DataFrame) -> list[str | html.Strong]:
 def creer_panneau(
     titre: str,
     note: str,
-    contenu: Component,
-    observation: Component | None = None,
+    contenu: Any,
+    observation: Any = None,
     classe: str = "",
 ) -> html.Section:
     """Encadre un graphique avec son titre, sa note et son observation.
@@ -116,14 +115,14 @@ def creer_panneau(
     Args:
         titre (str): Titre du panneau.
         note (str): Phrase d'explication sous le titre.
-        contenu (Component): Composant Dash à afficher.
-        observation (Component | None): Bloc d'observation optionnel.
+        contenu (Any): Composant Dash à afficher.
+        observation (Any): Bloc d'observation optionnel.
         classe (str): Classe CSS complémentaire facultative.
 
     Returns:
         html.Section: Section HTML stylisée pour le graphique.
     """
-    enfants: list[Component] = [
+    enfants: list[Any] = [
         html.H2(titre),
         html.P(note, className="note"),
         contenu,

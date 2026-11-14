@@ -87,7 +87,10 @@ def creer_ruralite(communes: pd.DataFrame) -> Figure:
             )
 
     if len(donnees) >= 3:
-        corr = float(donnees["part_rurale"].corr(donnees["taux"]))
+        dx = donnees["part_rurale"] - donnees["part_rurale"].mean()
+        dy = donnees["taux"] - donnees["taux"].mean()
+        denom = ((dx**2).sum() * (dy**2).sum()) ** 0.5
+        corr = float((dx * dy).sum() / denom) if denom > 0 else 0.0
         texte_corr = f"Corrélation : r = {corr:+.2f}".replace(".", ",")
         figure.add_annotation(
             text=texte_corr,

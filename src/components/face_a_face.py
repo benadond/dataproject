@@ -6,7 +6,6 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from dash import dcc, html
-from dash.development.base_component import Component
 
 import config
 from src.components.filtres import libelle_departement
@@ -554,7 +553,7 @@ def interpreter_face_a_face(
     stats_b: dict[str, Any],
     nom_a: str,
     nom_b: str,
-) -> list[Component]:
+) -> list[html.P]:
     """Rédige l'observation comparative entre deux territoires.
 
     Args:
@@ -564,7 +563,7 @@ def interpreter_face_a_face(
         nom_b (str): Libellé du territoire B.
 
     Returns:
-        list[Component]: Liste de paragraphes Dash pour l'observation.
+        list[html.P]: Liste de blocs Dash pour l'observation.
     """
     code_a = str(stats_a.get("code", ""))
     code_b = str(stats_b.get("code", ""))
@@ -577,7 +576,7 @@ def interpreter_face_a_face(
             )
         ]
 
-    paragraphes: list[Component] = []
+    paragraphes: list[html.P] = []
     alerte = _alerte_alsace(code_a, code_b, nom_a, nom_b)
     if alerte is not None:
         paragraphes.append(alerte)

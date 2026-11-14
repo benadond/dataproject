@@ -34,7 +34,6 @@ Projet réalisé par **David Benadon** et **Yassine Moussa** dans le cadre du co
   - [Morts par année de décès](#morts-par-année-de-décès)
   - [Comparaison avec l'historiographie](#comparaison-avec-lhistoriographie)
 - [Copyright & Attributions](#copyright--attributions)
-- [Usage des outils d'IA](#usage-des-outils-dia)
 
 ---
 
@@ -182,7 +181,7 @@ Le traitement des données est orchestré par `src/utils/clean_data.py` en plusi
    - Rattachement des anciens départements fusionnés ou scindés (la Seine `75` et la Seine-et-Oise `78` éclatées en `75, 91, 92, 93, 94, 95`).
    - Appariement successif : par nom exact et département, par nom sans article, puis par recherche dans les communes historiques de l'INSEE.
 5. **Géocodage et conversion géodésique** : projection des coordonnées Lambert 93 en coordonnées WGS84 (latitude/longitude) via `pyproj`.
-6. **Validation déclarative Pydantic & SQLAlchemy ORM** : vérification des schémas (`SoldatCleanedSchema`, `CommuneSchema`), bornes numériques et validation par regex du code INSEE (incluant la Corse `2A/2B`).
+6. **Validation déclarative Pydantic & SQLAlchemy ORM** : vérification des schémas (`CommuneSchema`), bornes numériques et validation par regex du code INSEE (incluant la Corse `2A/2B`).
 7. **Agrégation communale et calcul des indicateurs** :
    - Nombre de soldats morts par commune.
    - Calcul du taux pour 1 000 habitants : $\text{taux} = 1000 \times \frac{\text{morts}}{\text{population 1911}}$.
@@ -212,7 +211,7 @@ projet-data/
 │   ├── raw/                 # Données brutes téléchargées (non versionnées)
 │   └── db.sqlite            # Base SQLite locale nettoyée (non versionnée)
 ├── src/
-│   ├── models.py            # Modèles déclaratifs SQLAlchemy ORM (Commune, SoldatCleaned)
+│   ├── models.py            # Modèles déclaratifs SQLAlchemy ORM (Commune)
 │   ├── schemas.py           # Schémas de validation déclaratifs Pydantic v2
 │   ├── components/          # Composants réutilisables Dash et graphiques Plotly
 │   │   ├── barres_tranches.py  # Graphique à barres par tranche de taille de commune
@@ -221,7 +220,7 @@ projet-data/
 │   │   ├── filtres.py          # Bandeau de sélection des filtres interactifs
 │   │   ├── footer.py           # Pied de page harmonisé
 │   │   ├── header.py           # En-tête standardisé de l'application
-│   │   ├── histogramme.py      # Histogramme des morts par année de conflit
+│   │   ├── histogramme.py      # Distribution des taux de mortalité communaux
 │   │   ├── navbar.py           # Barre de navigation entre les trois pages
 │   │   └── ruralite.py         # Régression OLS part rurale vs taux et corrélation
 │   ├── pages/               # Définition des 3 pages de l'application
@@ -433,47 +432,15 @@ Les travaux démographiques de référence (notamment ceux de l'Institut Nationa
 
 ## Copyright & Attributions
 
-Je certifie sur l'honneur que le code de ce projet a été conçu et rédigé par **David Benadon** et **Yassine Moussa**, à l'exception des bibliothèques logicielles open-source, des jeux de données publics et des composants tiers listés dans le tableau ci-dessous :
+Je déclare sur l'honneur que le code fourni a été produit par nous-mêmes, éventuellement avec l'aide de l'IA, à l'exception des lignes ci-dessous. Toute ligne non déclarée ci-dessous est réputée être produite par les auteurs du projet.
 
-| Composant / Bibliothèque | Origine / Licence | Utilisation dans le projet | Justification hors cours |
+Nous avons utilisé une IA (Claude, d'Anthropic) comme assistant sur certaines parties du projet.
+
+| Élément | Où (fichier) | Source (URL de la documentation officielle) | Explication de la syntaxe |
 | :--- | :--- | :--- | :--- |
-| **Dash** | Plotly / Licence MIT | Framework web interactif, gestion des callbacks et de l'architecture multipages | **Dans le cours** |
-| **Plotly Express / Graph Objects** | Plotly / Licence MIT | Génération des graphiques interactifs (histogrammes, barres, nuage de points OLS) | **Dans le cours** |
-| **Pandas** | PyData / Licence BSD 3-Clause | Manipulation des DataFrames, agrégations statistiques, jointures et calculs OLS | **Dans le cours** |
-| **Requests** | PSF / Licence Apache 2.0 | Téléchargement robuste des archives et flux distants | **Dans le cours** |
-| **SQLAlchemy (Core & ORM)** | Michael Bayer / Licence MIT | Connexion SQLite, écriture/lecture de tables, et modélisation déclarative ORM (`src/models.py`) | **Dans le cours** |
-| **Folium** | Rob Story / Licence MIT | Rendu cartographique choroplèthe interactif avec tuiles et couches GeoJSON | **Dans le cours** |
-| **Pydantic (v2)** | Samuel Colvin / Licence MIT | Validation déclarative stricte des données et des schémas (`src/schemas.py`) | **Hors cours** : garantit l'intégrité absolue des types et des bornes numériques |
-| **Pyproj** | OSGeo / Licence MIT | Conversion géodésique des coordonnées métriques Lambert 93 en WGS84 (lat/lon) | **Hors cours** : indispensable pour projeter les coordonnées Cassini sur Folium |
-| **Branca** | Martin Journois / Licence Apache 2.0 | Génération des colormaps graduées et injection de macros HTML/JS pour Folium | **Hors cours** : composant sous-jacent de Folium requis pour les transitions de zoom |
-| **Jinja2** | Pallets Projects / Licence BSD 3-Clause | Moteur de templating pour les macros personnalisées cartographiques | **Hors cours** : moteur de rendu nécessaire pour l'animation chronologique Folium |
-| **Pytest** | Holger Krekel / Licence MIT | Suite de 137 tests unitaires automatisés | **Dans le cours** |
-| **Ruff** | Astral Software / Licence MIT/Apache 2.0 | Linter et formateur ultra-rapide de code Python | **Dans le cours** |
-| **Mypy** | Jukka Lehtosalo / Licence MIT | Vérificateur de typage statique strict (`mypy --strict`) | **Dans le cours** |
-| **Pylint** | Logilab / Licence GPL 2.0 | Analyseur statique de qualité de code (score 10.00/10) | **Dans le cours** |
-| **Radon** | Michele Lacchia / Licence MIT | Mesure de la complexité cyclomatique du code source | **Dans le cours** |
-| **Mémoire des Hommes (MPF & Annotations)** | Ministère des Armées / Licence Ouverte v2.0 | Registre des soldats Morts pour la France 1914-1918 et dates complétées | Données publiques ouvertes |
-| **Recensement 1911 / Cassini** | EHESS / Des villages de Cassini aux communes d'aujourd'hui | Populations communales de 1911 et coordonnées spatiales | Données scientifiques ouvertes |
-| **Code Officiel Géographique (2021)** | INSEE / Licence Ouverte v2.0 | Table de référence des communes et historique des fusions/scissions | Données publiques ouvertes |
-| **Contours administratifs (Communes & Départements)** | IGN & Etalab / Licence Ouverte v2.0 | Géométries simplifiées des limites communales et départementales | Données publiques ouvertes |
-| **Régression linéaire OLS analytique** | Formule mathématique des moindres carrés $\frac{\text{cov}(x,y)}{\text{var}(x)}$ | Tracé de la droite de tendance dans `src/components/ruralite.py` avec Pandas | **Dans le cours** (évite `numpy.polyfit` hors cours) |
-| **Calcul du rang par masque booléen** | Pandas `(s > val).sum() + 1` | Calcul du rang national d'un département sans tri complet | **Dans le cours** (évite `scipy.stats` hors cours) |
+| **Pydantic (`BaseModel`, `Field`, `field_validator`, `ConfigDict`)** | `src/schemas.py` | https://docs.pydantic.dev/latest/ | Classes de validation héritant de `BaseModel` avec typage strict, contraintes de bornes numériques (`gt`, `ge`, `le`) et validation personnalisée `@field_validator`. |
+| **Pyproj (`Transformer.from_crs`)** | `src/utils/clean_data.py` | https://pyproj4.github.io/pyproj/stable/ | Conversion géodésique des coordonnées cartésiennes projetées Lambert 93 (EPSG:2154) vers les coordonnées géographiques WGS 84 (EPSG:4326) via `Transformer.from_crs`. |
+| **Branca (`colormap.LinearColormap`)** | `src/components/carte.py` | https://python-visualization.github.io/branca/colormap.html | Génération d'échelles de couleurs continues graduées associées à des seuils quantiles et construction de la légende cartographique SVG pour Folium. |
+| **Jinja2 (`Template`)** | `src/components/carte.py` | https://jinja.palletsprojects.com/ | Moteur de gabarit permettant l'injection dynamique d'un bloc JavaScript personnalisé dans la structure HTML de la carte Folium (bouton plein écran). |
+| **SQLAlchemy ORM (`declarative_base`, `Column`, `sessionmaker`)** | `src/models.py`, `src/pages/comparaison/interpretations.py` | https://docs.sqlalchemy.org/en/20/orm/ | Modélisation déclarative objet-relationnelle (`Base = declarative_base()`, `Column`), gestion des sessions (`sessionmaker`) et interrogation ORM (`session.query(Commune).filter_by(...).first()`). |
 
----
-
-## Usage des outils d'IA
-
-Dans le respect des consignes académiques de transparence et d'intégrité, nous documentons ci-dessous l'usage ponctuel de l'outil d'assistance IA **Claude Code** (Anthropic) lors du développement :
-
-### 1. Prompts et tâches confiées à l'IA
-- **Audit de conformité académique** : analyse comparative exhaustive entre le code source du projet et le syllabus du cours de Python 2 (ESIEE Paris).
-- **Standardisation des docstrings** : harmonisation des blocs docstrings (`Args:`, `Returns:`) sur l'ensemble des modules selon le standard PEP 257.
-- **Remplacement du code hors cours** : substitution de `numpy.polyfit` par une implémentation OLS analytique purement basée sur les fonctions statistiques de Pandas.
-- **Modélisation ORM SQLAlchemy & Pydantic** : assistance à l'écriture des classes déclaratives `Commune` et `SoldatCleaned` et des schémas Pydantic.
-- **Développement de tests unitaires** : rédaction du test de régression OLS et complétion de la couverture des cas limites.
-
-### 2. Méthodologie de contrôle et vérification humaine
-- **Relecture critique systématique** : chaque ligne de code proposée a été relue, testée et ajustée manuellement par les étudiants.
-- **Non-régression fonctionnelle** : validation continue du comportement de l'application via la suite de 137 tests unitaires `pytest`.
-- **Validation statique absolue** : maintien d'une note Pylint à 10.00/10 et vérification Mypy strict sans aucun avertissement.
-- **Exactitude des résultats historiques** : contrôle rigoureux du maintien des 3 chiffres clés nationaux de référence (1 200 370 morts, 32 992 communes, 30,3 ‰).

@@ -3,12 +3,12 @@
 import datetime
 import gzip
 import json
+import sqlite3
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import create_engine, inspect
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import create_engine
 
 import config
 
@@ -99,15 +99,19 @@ def tables_base(url: str = config.DB_URL) -> list[str]:
     Returns:
         list[str]: Liste des noms de tables présentes dans la base.
     """
+    chemin = url.replace("sqlite:///", "")
+    conn = sqlite3.connect(chemin)
+    cursor = conn.cursor()
     try:
-        engine = create_engine(url)
-        inspecteur = inspect(engine)
-        noms = inspecteur.get_table_names()
-        engine.dispose()
-        return noms
-    except (SQLAlchemyError, OSError) as erreur:
-        afficher_etape(f"Erreur lors de la lecture des tables : {erreur}")
-        return []
+        cursor.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+        lignes = cursor.fetchall()
+        noms = [ligne[0] for ligne in lignes]
+    except sqlite3.Error:
+        noms = []
+    conn.close()
+    return noms
 
 
 def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
@@ -120,14 +124,21 @@ def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
     Returns:
         list[str]: Noms des colonnes ou liste vide si la table est absente.
     """
-    engine = create_engine(url)
-    inspecteur = inspect(engine)
-    noms = []
-    if inspecteur.has_table(nom):
-        for colonne in inspecteur.get_columns(nom):
-            noms.append(colonne["name"])
-    engine.dispose()
-    return noms
+    chemin = url.replace("sqlite:///", "")
+    conn = sqlite3.connect(chemin)
+    cursor = conn.cursor()
+    try:
+        cursor.execute(f"SELECT * FROM {nom} LIMIT 1")
+        _ = cursor.fetchall()
+        colonnes = (
+            [desc[0] for desc in cursor.description]
+            if cursor.description
+            else []
+        )
+    except sqlite3.Error:
+        colonnes = []
+    conn.close()
+    return colonnes
 
 
 def separer_milliers(nombre: int) -> str:
@@ -394,7 +405,7 @@ def morts_par_annee(soldats: pd.DataFrame) -> pd.DataFrame:
     annees = range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1)
     comptage = soldats["annee_deces"].value_counts()
     comptage = comptage.reindex(annees, fill_value=0)
-    return pd.DataFrame({"annee": list(annees), "morts": comptage.to_numpy()})
+    return pd.DataFrame({"annee": list(annees), "morts": comptage.values})
 
 
 def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
@@ -520,7 +531,7 @@ def ruralite_par_departement(communes: pd.DataFrame) -> pd.DataFrame:
         rurales.groupby("departement")["pop_1911"]
         .sum()
         .reindex(totaux["departement"], fill_value=0)
-        .to_numpy()
+        .values
     )
     totaux["pop_rurale"] = comptes_ruraux
     totaux["part_rurale"] = (

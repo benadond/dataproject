@@ -59,6 +59,7 @@ def preparer_donnees() -> None:
         )
         base_a_jour = (
             base_presente
+            and config.TABLE_COMMUNES in tables_existantes
             and "mois_deces" in colonnes_cleaned
             and tables_raw_presentes
         )

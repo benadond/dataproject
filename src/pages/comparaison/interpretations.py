@@ -6,8 +6,11 @@ from typing import Any
 
 import pandas as pd
 from dash import dcc, html
+from sqlalchemy.engine import Engine
+from sqlalchemy.exc import SQLAlchemyError
 
 import config
+from src.models import Commune, creer_session
 from src.utils.common_functions import (
     morts_par_annee,
     ruralite_par_departement,
@@ -231,10 +234,25 @@ def _commune_la_plus_touchee(communes: pd.DataFrame) -> list[Any]:
     if "nom" not in communes.columns or communes.empty:
         return []
     commune_max = communes.sort_values("taux", ascending=False).iloc[0]
-    t_c = formater_taux(float(commune_max["taux"]))
+    code = str(commune_max["code_insee"])
+    commune_orm = None
+    try:
+        session = creer_session(config.DB_URL)
+        commune_orm = session.query(Commune).filter_by(code_insee=code).first()
+        engine = session.get_bind()
+        session.close()
+        if isinstance(engine, Engine):
+            engine.dispose()
+    except (SQLAlchemyError, OSError):
+        commune_orm = None
+    nom = commune_orm.nom if commune_orm else str(commune_max["nom"])
+    taux_val = (
+        float(commune_orm.taux) if commune_orm else float(commune_max["taux"])
+    )
+    t_c = formater_taux(taux_val)
     return [
         " Commune la plus touchée : ",
-        str(commune_max["nom"]),
+        nom,
         " (",
         chiffre(t_c),
         " pour 1 000 hab.).",
@@ -455,7 +473,10 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
             " morts pour 1 000 habitants.",
         ]
 
-    corr = float(donnees["part_rurale"].corr(donnees["taux"]))
+    dx = donnees["part_rurale"] - donnees["part_rurale"].mean()
+    dy = donnees["taux"] - donnees["taux"].mean()
+    denom = ((dx**2).sum() * (dy**2).sum()) ** 0.5
+    corr = float((dx * dy).sum() / denom) if denom > 0 else 0.0
     corr_str = f"{corr:+.2f}".replace(".", ",")
 
     plus_rural = donnees.sort_values("part_rurale", ascending=False).iloc[0]

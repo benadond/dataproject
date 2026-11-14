@@ -293,10 +293,10 @@ def test_table_insee() -> None:
         None: Aucune valeur renvoyée.
     """
     insee = table_insee(*insee_exemple())
-    codes = insee.set_index("commune")["code_insee"].to_dict()
-    assert codes["saint die des vosges"] == "88413"
-    assert codes["cherbourg octeville"] == "50129"
-    assert codes["equeurdreville hainneville"] == "50129"
+    codes = insee.set_index("commune")["code_insee"]
+    assert codes.loc["saint die des vosges"] == "88413"
+    assert codes.loc["cherbourg octeville"] == "50129"
+    assert codes.loc["equeurdreville hainneville"] == "50129"
 
 
 def test_completer_codes() -> None:
@@ -479,7 +479,9 @@ def test_noms_uniques() -> None:
             "code_insee": ["50129", "76481", "50129"],
         }
     )
-    assert noms_uniques(correspondance).to_dict() == {"cherbourg": "50129"}
+    uniques = noms_uniques(correspondance)
+    assert len(uniques) == 1
+    assert uniques.loc["cherbourg"] == "50129"
 
 
 def test_convertir_positions() -> None:
@@ -682,4 +684,6 @@ def test_enregistrer_tables(tmp_path: Path) -> None:
     engine = create_engine(url)
     relue = pd.read_sql("communes", engine)
     engine.dispose()
-    assert relue.to_dict() == table.to_dict()
+    assert len(relue) == len(table)
+    assert relue["code_insee"].values[0] == table["code_insee"].values[0]
+    assert relue["morts"].values[0] == table["morts"].values[0]

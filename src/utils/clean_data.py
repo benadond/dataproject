@@ -8,13 +8,13 @@ from pyproj import Transformer
 from sqlalchemy import create_engine
 
 import config
+from src.schemas import valider_communes
 from src.utils.common_functions import (
     afficher_etape,
     filtrer_communes,
     formater_duree,
     separer_milliers,
 )
-from src.utils.schemas import valider_echantillon_communes
 
 
 def lire_dossier_mpf(dossier: Path, colonnes: list[str]) -> pd.DataFrame:
@@ -255,11 +255,11 @@ def table_insee(
     noms = pd.concat(
         [
             communes[["LIBELLE", "COM"]],
-            mouvements[["LIBELLE_AV", "COM_AV"]].set_axis(
-                ["LIBELLE", "COM"], axis=1
+            mouvements[["LIBELLE_AV", "COM_AV"]].rename(
+                columns={"LIBELLE_AV": "LIBELLE", "COM_AV": "COM"}
             ),
-            mouvements[["LIBELLE_AP", "COM_AP"]].set_axis(
-                ["LIBELLE", "COM"], axis=1
+            mouvements[["LIBELLE_AP", "COM_AP"]].rename(
+                columns={"LIBELLE_AP": "LIBELLE", "COM_AP": "COM"}
             ),
         ],
         ignore_index=True,
@@ -297,7 +297,7 @@ def completer_codes(
     codes = cles.merge(insee, on=["commune", "departement"], how="left")
     lieux = cassini.copy()
     lieux["commune_mars_2021"] = lieux["commune_mars_2021"].fillna(
-        pd.Series(codes["code_insee"].to_numpy(), index=lieux.index)
+        pd.Series(codes["code_insee"].values, index=lieux.index)
     )
     return lieux
 
@@ -338,8 +338,10 @@ def rattacher_anciens_departements(
                 soldats["departement"] == ancien
             )
             lignes = correspondance[correspondance["departement"] == nouveau]
-            codes = lignes.set_index("commune")["code_insee"]
-            communes = soldats["commune"].map(codes)
+            dico = dict(zip(lignes["commune"], lignes["code_insee"]))
+            communes = soldats["commune"].apply(
+                lambda v, d=dico: d.get(v)
+            )
             soldats["code_insee"] = soldats["code_insee"].where(
                 ~manquants, communes
             )
@@ -373,7 +375,7 @@ def rattacher_sans_article(
     trouves = restants.merge(
         secondaire, on=["commune", "departement"], how="left"
     )
-    soldats.loc[manquants, "code_insee"] = trouves["code_insee"].to_numpy()
+    soldats.loc[manquants, "code_insee"] = trouves["code_insee"].values
     return soldats
 
 
@@ -654,7 +656,7 @@ def clean_data() -> None:
     communes = nommer_communes(communes_1911(cassini), communes_insee)
     afficher_etape("[5/6] Calcul des taux")
     communes = agreger_communes(soldats, communes)
-    valider_echantillon_communes(communes)
+    valider_communes(communes)
     soldats = ajouter_age(soldats)
     soldats = ajouter_mois_deces(soldats)
     soldats = ajouter_lieu_deces(soldats)

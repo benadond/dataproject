@@ -3,9 +3,9 @@
 from pathlib import Path
 
 import pandas as pd
-import pytest
 from pydantic import ValidationError
 from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
 
 from src.utils.models import (
     Base,
@@ -85,7 +85,10 @@ def test_modele_sqlalchemy_session_et_requetes(tmp_path: Path) -> None:
     absente = lire_commune("99999", session=session)
     assert absente is None
 
+    engine_sess = session.get_bind()
     session.close()
+    if isinstance(engine_sess, Engine):
+        engine_sess.dispose()
     engine.dispose()
 
 
@@ -128,12 +131,12 @@ def test_schema_pydantic_code_insee_invalide() -> None:
         "lon": 2.0,
         "annexee_1914": 0,
     }
+    erreur_levee = False
     try:
         CommuneSchema.model_validate(donnees)
     except ValidationError:
-        pass
-    else:
-        pytest.fail("Une exception ValidationError était attendue.")
+        erreur_levee = True
+    assert erreur_levee
 
 
 def test_schema_pydantic_population_negative() -> None:
@@ -153,12 +156,12 @@ def test_schema_pydantic_population_negative() -> None:
         "lon": 5.0,
         "annexee_1914": 0,
     }
+    erreur_levee = False
     try:
         CommuneSchema.model_validate(donnees)
     except ValidationError:
-        pass
-    else:
-        pytest.fail("Une exception ValidationError était attendue.")
+        erreur_levee = True
+    assert erreur_levee
 
 
 def test_valider_echantillon_communes() -> None:

@@ -25,7 +25,7 @@ def creer_histogramme(
         nbins=50,
         # La traîne jusqu'à 180 (des hameaux) écraserait le reste
         range_x=(0, 120),
-        labels={"taux": "Morts pour 1 000 habitants"},
+        labels={"taux": "Morts pour 1 000 habitants de 1911"},
         color_discrete_sequence=[GARANCE],
         template=THEME,
     )

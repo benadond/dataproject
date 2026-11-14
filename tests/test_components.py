@@ -209,7 +209,8 @@ def test_histogramme(communes: pd.DataFrame) -> None:
         None: Aucune valeur renvoyée.
     """
     figure = creer_histogramme(communes)
-    assert figure.layout.xaxis.title.text == "Morts pour 1 000 habitants"
+    titre_attendu = "Morts pour 1 000 habitants de 1911"
+    assert figure.layout.xaxis.title.text == titre_attendu
     assert figure.layout.yaxis.title.text == "Nombre de communes"
     # Sans taux national, aucune ligne n'est tracée
     assert not figure.layout.shapes

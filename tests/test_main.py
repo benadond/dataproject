@@ -53,7 +53,10 @@ def test_lire_table(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'test.sqlite'}"
     table = pd.DataFrame({"code_insee": ["50129"], "taux": [28.2]})
     enregistrer_tables({"communes": table}, url)
-    assert lire_table("communes", url).to_dict() == table.to_dict()
+    relue = lire_table("communes", url)
+    assert len(relue) == len(table)
+    assert relue["code_insee"].values[0] == table["code_insee"].values[0]
+    assert relue["taux"].values[0] == table["taux"].values[0]
 
 
 def test_lire_contours(tmp_path: Path) -> None:

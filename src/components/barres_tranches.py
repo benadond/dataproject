@@ -43,5 +43,4 @@ def creer_barres_tranches(communes: pd.DataFrame) -> Figure:
             "<extra></extra>"
         ),
     )
-    figure.update_layout(xaxis_title="Tranche de population en 1911")
     return figure
