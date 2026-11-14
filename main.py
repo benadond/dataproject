@@ -41,6 +41,41 @@ ID_NAVBAR = "navbar"
 ID_CONTENU = "contenu-page"
 
 
+def _base_est_a_jour() -> bool:
+    """Vérifie si la base SQLite locale est complète et à jour.
+
+    Returns:
+        bool: True si toutes les tables et colonnes requises sont présentes.
+    """
+    if not config.DB_PATH.exists():
+        return False
+    colonnes_cleaned = colonnes_table(config.TABLE_CLEANED)
+    tables_existantes = tables_base()
+    tables_raw_presentes = all(
+        table in tables_existantes for table in config.TABLES_RAW
+    )
+    return (
+        config.TABLE_COMMUNES in tables_existantes
+        and "mois_deces" in colonnes_cleaned
+        and tables_raw_presentes
+    )
+
+
+def _telecharger_contours_si_manquants() -> None:
+    """Télécharge les fichiers GeoJSON de contours s'ils sont absents.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    if not config.CONTOURS_FILE.exists():
+        telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
+    if not config.CONTOURS_DEPARTEMENTS_FILE.exists():
+        telecharger_fichier(
+            config.CONTOURS_DEPARTEMENTS_URL,
+            config.CONTOURS_DEPARTEMENTS_FILE,
+        )
+
+
 def preparer_donnees() -> None:
     """Télécharge et nettoie les données si la base n'existe pas encore.
 
@@ -48,22 +83,7 @@ def preparer_donnees() -> None:
         None: Aucune valeur renvoyée.
     """
     try:
-        # Une base complète et à jour possède mois_deces et les tables raw_
-        base_presente = config.DB_PATH.exists()
-        colonnes_cleaned = (
-            colonnes_table(config.TABLE_CLEANED) if base_presente else []
-        )
-        tables_existantes = tables_base() if base_presente else []
-        tables_raw_presentes = all(
-            table in tables_existantes for table in config.TABLES_RAW
-        )
-        base_a_jour = (
-            base_presente
-            and config.TABLE_COMMUNES in tables_existantes
-            and "mois_deces" in colonnes_cleaned
-            and tables_raw_presentes
-        )
-        if not base_a_jour:
+        if not _base_est_a_jour():
             afficher_etape(
                 "Base de données absente : téléchargement des sources "
                 "(plusieurs minutes la première fois)"
@@ -76,15 +96,7 @@ def preparer_donnees() -> None:
                 "Base de données trouvée : téléchargement et nettoyage "
                 "inutiles"
             )
-        # Les contours sont arrivés après la base : on ne les télécharge que
-        # s'ils sont absents localement
-        if not config.CONTOURS_FILE.exists():
-            telecharger_fichier(config.CONTOURS_URL, config.CONTOURS_FILE)
-        if not config.CONTOURS_DEPARTEMENTS_FILE.exists():
-            telecharger_fichier(
-                config.CONTOURS_DEPARTEMENTS_URL,
-                config.CONTOURS_DEPARTEMENTS_FILE,
-            )
+        _telecharger_contours_si_manquants()
     except Exception as erreur:
         afficher_etape(f"Erreur lors de la préparation des données : {erreur}")
         afficher_etape(

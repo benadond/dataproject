@@ -13,7 +13,7 @@ from pydantic import (
     field_validator,
 )
 
-from src.utils.common_functions import afficher_etape
+from src.utils.common_functions import afficher_etape, formater_duree
 
 
 class CommuneSchema(BaseModel):
@@ -83,9 +83,10 @@ def valider_communes(communes: pd.DataFrame) -> tuple[int, int]:
             invalides.append({"ligne": ligne, "erreur": str(err)})
 
     duree = perf_counter() - debut
+    duree_str = formater_duree(duree)
     afficher_etape(
         f"Validation Pydantic : {nb_valides} communes validées, "
-        f"{len(invalides)} invalides en {duree:.2f} s"
+        f"{len(invalides)} invalides en {duree_str} s"
     )
     if invalides:
         afficher_etape(f"Exemples de lignes invalides : {invalides[:10]}")

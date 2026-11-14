@@ -76,6 +76,64 @@ def extraire_csv(chemin_zip: Path, destination: Path) -> bool:
     return True
 
 
+def _verifier_dossier_deja_complet(
+    destination: Path, temoin: Path
+) -> bool:
+    """Vérifie si les données d'un dossier sont déjà présentes.
+
+    Args:
+        destination (Path): Dossier cible.
+        temoin (Path): Fichier témoin de complétion.
+
+    Returns:
+        bool: True si les données sont déjà présentes.
+    """
+    if temoin.exists():
+        afficher_etape(f"Déjà présent : {destination.name}")
+        return True
+
+    nb_csv = len(list(destination.glob("*.csv")))
+    deja_ok = (
+        destination.name in ("BaseBrute", "Annotations") and nb_csv >= 26
+    ) or (destination.name == "insee" and nb_csv >= 2)
+
+    if deja_ok:
+        temoin.touch()
+        afficher_etape(f"Déjà présent : {destination.name}")
+        return True
+    return False
+
+
+def _traiter_une_archive(
+    url: str, destination: Path, numero: int
+) -> bool:
+    """Télécharge, extrait et supprime une archive individuelle.
+
+    Args:
+        url (str): Adresse de téléchargement de l'archive.
+        destination (Path): Dossier de destination des fichiers extraits.
+        numero (int): Numéro d'ordre de l'archive.
+
+    Returns:
+        bool: True si l'archive a été traitée avec succès.
+    """
+    chemin_zip = config.RAW_DIR / f"{destination.name}_{numero}.zip"
+    temoin_archive = destination / f".archive_{numero}.ok"
+    if temoin_archive.exists():
+        return True
+    if not telecharger_fichier(url, chemin_zip):
+        return False
+    afficher_etape(f"Extraction : {chemin_zip.name}")
+    if not extraire_csv(chemin_zip, destination):
+        return False
+    temoin_archive.touch()
+    try:
+        chemin_zip.unlink()
+    except OSError:
+        pass
+    return True
+
+
 def telecharger_archives(urls: list[str], destination: Path) -> bool:
     """Télécharge, extrait puis supprime des archives zip.
 
@@ -88,45 +146,15 @@ def telecharger_archives(urls: list[str], destination: Path) -> bool:
     """
     destination.mkdir(parents=True, exist_ok=True)
     temoin = destination / ".complet"
-    if temoin.exists():
-        afficher_etape(f"Déjà présent : {destination.name}")
+    if _verifier_dossier_deja_complet(destination, temoin):
         return True
 
-    # Conserve les dossiers déjà complets avant l'ajout du témoin
-    nb_csv = len(list(destination.glob("*.csv")))
-    if destination.name in ("BaseBrute", "Annotations") and nb_csv >= 26:
-        temoin.touch()
-        afficher_etape(f"Déjà présent : {destination.name}")
-        return True
-    if destination.name == "insee" and nb_csv >= 2:
-        temoin.touch()
-        afficher_etape(f"Déjà présent : {destination.name}")
-        return True
-
-    succes_total = True
     for numero, url in enumerate(urls, start=1):
-        chemin_zip = config.RAW_DIR / f"{destination.name}_{numero}.zip"
-        temoin_archive = destination / f".archive_{numero}.ok"
-        if temoin_archive.exists():
-            continue
-        if not telecharger_fichier(url, chemin_zip):
-            succes_total = False
-            break
-        afficher_etape(f"Extraction : {chemin_zip.name}")
-        if extraire_csv(chemin_zip, destination):
-            temoin_archive.touch()
-            try:
-                chemin_zip.unlink()
-            except OSError:
-                pass
-        else:
-            succes_total = False
-            break
+        if not _traiter_une_archive(url, destination, numero):
+            return False
 
-    if succes_total:
-        temoin.touch()
-        return True
-    return False
+    temoin.touch()
+    return True
 
 
 def enregistrer_tables_brutes(url: str = config.DB_URL) -> None:

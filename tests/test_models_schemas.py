@@ -7,14 +7,14 @@ from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
-from src.utils.models import (
+from src.models import (
     Base,
     Commune,
     compter_communes,
     creer_session,
     lire_commune,
 )
-from src.utils.schemas import CommuneSchema, valider_echantillon_communes
+from src.schemas import CommuneSchema, valider_communes
 
 
 def test_modele_sqlalchemy_representation() -> None:
@@ -164,8 +164,8 @@ def test_schema_pydantic_population_negative() -> None:
     assert erreur_levee
 
 
-def test_valider_echantillon_communes() -> None:
-    """La fonction de validation par échantillon fonctionne sur un DataFrame.
+def test_valider_communes() -> None:
+    """La fonction de validation fonctionne sur un DataFrame.
 
     Returns:
         None: Aucune valeur renvoyée.
@@ -185,5 +185,9 @@ def test_valider_echantillon_communes() -> None:
             }
         ]
     )
-    assert valider_echantillon_communes(df)
-    assert valider_echantillon_communes(pd.DataFrame())
+    valides, invalides = valider_communes(df)
+    assert valides == 1
+    assert invalides == 0
+    valides_vide, invalides_vide = valider_communes(pd.DataFrame())
+    assert valides_vide == 0
+    assert invalides_vide == 0
