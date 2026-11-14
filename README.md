@@ -389,7 +389,7 @@ La cartographie des taux de pertes révèle des fractures spatiales majeures sur
 | **4** | **Côtes-du-Nord (22)** | **42,4 ‰ (4,24 %)** | Bretagne rurale et maritime |
 | **5** | **Ardèche (07)** | **41,4 ‰ (4,14 %)** | Massif central rural |
 
-À l'inverse, les départements urbains et industriels enregistrent des taux très inférieurs : Bouches-du-Rhône (16,3 ‰ (1,63 %)), Rhône (17,9 ‰ (1,79 %)), Paris (21,4 ‰ (2,14 %)). Les départements d'Alsace-Moselle (Bas-Rhin 2,4 ‰ (0,24 %)), Haut-Rhin 2,8 ‰ (0,28 %)), Moselle 3,3 ‰ (0,33 %)) présentent des taux artificiellement bas en raison de leur incorporation dans l'armée allemande en 1914.
+À l'inverse, les départements urbains et industriels enregistrent des taux très inférieurs : Bouches-du-Rhône, avec 16,3 ‰ (1,63 %), Rhône, avec 17,9 ‰ (1,79 %), Paris, avec 21,4 ‰ (2,14 %). Les départements d'Alsace-Moselle — Bas-Rhin à 2,4 ‰ (0,24 %), Haut-Rhin à 2,8 ‰ (0,28 %), Moselle à 3,3 ‰ (0,33 %) — présentent des taux artificiellement bas en raison de leur incorporation dans l'armée allemande en 1914.
 
 ---
 

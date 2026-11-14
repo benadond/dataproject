@@ -117,7 +117,7 @@ def test_interpreter_carte_france(communes: pd.DataFrame) -> None:
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Taux les plus élevés :")
     assert "Taux les plus faibles :" in phrase_txt
-    assert "50 (" in phrase_txt or "1 (" in phrase_txt
+    assert "50, avec" in phrase_txt or "1, avec" in phrase_txt
 
 
 def test_interpreter_carte_departement(communes: pd.DataFrame) -> None:

@@ -6,7 +6,10 @@ import plotly.graph_objects as go
 from plotly.graph_objects import Figure
 
 from src.components.theme import BLEU_HORIZON, ENCRE, GARANCE, THEME
-from src.utils.common_functions import ruralite_par_departement
+from src.utils.common_functions import (
+    _regression_lineaire_ols,
+    ruralite_par_departement,
+)
 
 
 def creer_ruralite(communes: pd.DataFrame) -> Figure:
@@ -67,12 +70,9 @@ def creer_ruralite(communes: pd.DataFrame) -> Figure:
     if len(donnees) >= 2:
         x_min = float(donnees["part_rurale"].min())
         x_max = float(donnees["part_rurale"].max())
-        var_x = float(donnees["part_rurale"].var())
-        if x_min != x_max and var_x > 0:
-            cov_xy = float(donnees["part_rurale"].cov(donnees["taux"]))
-            pente = cov_xy / var_x
-            intercept = float(donnees["taux"].mean()) - pente * float(
-                donnees["part_rurale"].mean()
+        if x_min != x_max:
+            pente, intercept = _regression_lineaire_ols(
+                donnees["part_rurale"], donnees["taux"]
             )
             figure.add_trace(
                 go.Scatter(

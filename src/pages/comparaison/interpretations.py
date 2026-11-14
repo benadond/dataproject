@@ -12,6 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 import config
 from src.models import Commune, creer_session
 from src.utils.common_functions import (
+    _regression_lineaire_ols,
     morts_par_annee,
     ruralite_par_departement,
     separer_milliers,
@@ -111,8 +112,8 @@ TEXTE_HISTOGRAMME_FIXE = (
     "La distribution des communes est asymétrique : le pic se situe autour "
     "de 35 morts pour 1 000 habitants (3,50 %), au-dessus de la moyenne "
     "nationale de 30,3 ‰ (3,03 %). Cet écart vient du grand nombre de "
-    "petites communes rurales, plus touchées que les villes. Au-delà d'un "
-    "taux de 80 ‰ (8,00 %) (362 communes), l'effet des petits effectifs "
+    "petites communes rurales, plus touchées que les villes. Au-delà de "
+    "80 ‰ (8,00 %), on compte 362 communes où l'effet des petits effectifs "
     "joue à plein : dans un village de 100 habitants, quelques décès "
     "suffisent à faire grimper le taux."
 )
@@ -269,9 +270,9 @@ def _commune_la_plus_touchee(communes: pd.DataFrame) -> list[Any]:
     return [
         " Commune la plus touchée : ",
         nom,
-        " (",
+        ", avec ",
         chiffre(t_c),
-        f" pour 1 000 hab. ({p_c})).",
+        f" pour 1 000 hab. ({p_c}).",
     ]
 
 
@@ -333,9 +334,9 @@ def _carte_france(communes: pd.DataFrame) -> list[Any] | str:
         top_el.extend(
             [
                 str(dep),
-                " (",
+                ", avec ",
                 chiffre(formater_taux(float(val))),
-                f" ‰ ({p_val}))",
+                f" ‰ ({p_val})",
             ]
         )
 
@@ -347,9 +348,9 @@ def _carte_france(communes: pd.DataFrame) -> list[Any] | str:
         bot_el.extend(
             [
                 str(dep),
-                " (",
+                ", avec ",
                 chiffre(formater_taux(float(val))),
-                f" ‰ ({p_val}))",
+                f" ‰ ({p_val})",
             ]
         )
 
@@ -467,11 +468,11 @@ def interpreter_barres_tranches(communes: pd.DataFrame) -> list[Any] | str:
         ]
 
     return [
-        f"Écart entre « {libelle_petite} » (",
+        f"Écart entre « {libelle_petite} », à ",
         chiffre(formater_taux(t_petite)),
-        f" ‰ ({formater_pourcentage(t_petite)})) et « {libelle_grande} » (",
+        f" ‰ ({formater_pourcentage(t_petite)}), et « {libelle_grande} », à ",
         chiffre(formater_taux(t_grande)),
-        f" ‰ ({formater_pourcentage(t_grande)})) : ",
+        f" ‰ ({formater_pourcentage(t_grande)}) : ",
         chiffre(formater_taux(ecart)),
         " points.",
         *phrase_ratio,
@@ -532,10 +533,13 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
         ". ",
     ]
 
-    var_x = float(donnees["part_rurale"].var())
-    if len(donnees) >= 2 and var_x > 0:
-        cov_xy = float(donnees["part_rurale"].cov(donnees["taux"]))
-        hausse_10 = (cov_xy / var_x) * 10.0
+    rur_min = float(donnees["part_rurale"].min())
+    rur_max = float(donnees["part_rurale"].max())
+    if len(donnees) >= 2 and rur_min != rur_max:
+        pente, _ = _regression_lineaire_ols(
+            donnees["part_rurale"], donnees["taux"]
+        )
+        hausse_10 = pente * 10.0
         h_pts = ",".join(f"{hausse_10 / 10.0:+.2f}".split("."))
         elements.extend(
             [
@@ -556,16 +560,16 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
         [
             f"Département le plus rural : {plus_rural['departement']} (",
             chiffre(formater_taux(float(plus_rural["part_rurale"]))),
-            " % rural, taux ",
+            " % rural), avec un taux de ",
             chiffre(formater_taux(t_plus)),
             (
-                f" ‰ ({formater_pourcentage(t_plus)})). "
+                f" ‰ ({formater_pourcentage(t_plus)}). "
                 f"Le moins rural : {moins_rural['departement']} ("
             ),
             chiffre(formater_taux(float(moins_rural["part_rurale"]))),
-            " % rural, taux ",
+            " % rural), avec un taux de ",
             chiffre(formater_taux(t_moins)),
-            f" ‰ ({formater_pourcentage(t_moins)})).",
+            f" ‰ ({formater_pourcentage(t_moins)}).",
         ]
     )
     return elements

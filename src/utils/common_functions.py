@@ -542,3 +542,25 @@ def ruralite_par_departement(communes: pd.DataFrame) -> pd.DataFrame:
     )
     totaux["departement"] = totaux["departement"].astype(str)
     return totaux[colonnes]
+
+
+def _regression_lineaire_ols(
+    x: pd.Series, y: pd.Series
+) -> tuple[float, float]:
+    """Calcule la pente et l'ordonnée à l'origine par les moindres carrés.
+
+    Args:
+        x (pd.Series): Variable explicative.
+        y (pd.Series): Variable à expliquer.
+
+    Returns:
+        tuple[float, float]: Pente et ordonnée à l'origine (pente, intercept).
+    """
+    dx = x - x.mean()
+    dy = y - y.mean()
+    denom = (dx**2).sum()
+    if denom == 0:
+        return 0.0, float(y.mean())
+    pente = float((dx * dy).sum() / denom)
+    intercept = float(y.mean()) - pente * float(x.mean())
+    return pente, intercept
