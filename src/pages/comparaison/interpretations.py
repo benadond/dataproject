@@ -109,21 +109,23 @@ TEXTE_CARTE_FIXE = (
 
 TEXTE_HISTOGRAMME_FIXE = (
     "La distribution des communes est asymétrique : le pic se situe autour "
-    "de 35 morts pour 1 000 habitants, au-dessus de la moyenne nationale "
-    "(30,3). Cet écart vient du grand nombre de petites communes rurales, "
-    "plus touchées que les villes. Au-delà d'un taux de 80 (362 communes), "
-    "l'effet des petits effectifs joue à plein : dans un village de 100 "
-    "habitants, quelques décès suffisent à faire grimper le taux."
+    "de 35 morts pour 1 000 habitants (3,50 %), au-dessus de la moyenne "
+    "nationale (30,3 ‰ soit 3,03 %). Cet écart vient du grand nombre de "
+    "petites communes rurales, plus touchées que les villes. Au-delà d'un "
+    "taux de 80 (8,00 %, 362 communes), l'effet des petits effectifs joue "
+    "à plein : dans un village de 100 habitants, quelques décès suffisent "
+    "à faire grimper le taux."
 )
 
 TEXTE_BARRES_FIXE = (
     "Le taux décroît régulièrement de près de 39 pour 1 000 habitants "
-    "dans les communes de moins de 500 habitants à environ 20 dans les "
-    "villes de plus de 10 000 habitants. Deux réalités l'expliquent : "
-    "les jeunes ruraux formaient le gros de l'infanterie, tandis que des "
-    "ouvriers restaient à l'arrière dans les usines. S'y ajoute un effet "
-    "de méthode : on compte les soldats dans leur commune de naissance "
-    "mais on rapporte à la population de 1911, ce qui accentue l'écart."
+    "(3,90 %) dans les communes de moins de 500 habitants à environ 20 "
+    "(2,00 %) dans les villes de plus de 10 000 habitants. Deux réalités "
+    "l'expliquent : les jeunes ruraux formaient le gros de l'infanterie, "
+    "tandis que des ouvriers restaient à l'arrière dans les usines. S'y "
+    "ajoute un effet de méthode : on compte les soldats dans leur commune "
+    "de naissance mais on rapporte à la population de 1911, ce qui "
+    "accentue l'écart."
 )
 
 TEXTE_RURALITE_FIXE = (
@@ -163,7 +165,20 @@ def formater_taux(valeur: float) -> str:
     Returns:
         str: Valeur formatée avec une décimale et virgule.
     """
-    return f"{valeur:.1f}".replace(".", ",")
+    return ",".join(f"{valeur:.1f}".split("."))
+
+
+def formater_pourcentage(taux_pour_mille: float) -> str:
+    """Convertit un taux pour mille en pourcentage formaté avec virgule.
+
+    Args:
+        taux_pour_mille (float): Taux exprimé pour 1 000 habitants.
+
+    Returns:
+        str: Pourcentage formaté avec deux décimales et le symbole %.
+    """
+    texte = f"{taux_pour_mille / 10:.2f}"
+    return ",".join(texte.split(".")) + " %"
 
 
 def creer_observation(
@@ -250,12 +265,13 @@ def _commune_la_plus_touchee(communes: pd.DataFrame) -> list[Any]:
         float(commune_orm.taux) if commune_orm else float(commune_max["taux"])
     )
     t_c = formater_taux(taux_val)
+    p_c = formater_pourcentage(taux_val)
     return [
         " Commune la plus touchée : ",
         nom,
         " (",
         chiffre(t_c),
-        " pour 1 000 hab.).",
+        f" pour 1 000 hab., {p_c}).",
     ]
 
 
@@ -277,11 +293,12 @@ def _carte_departements(
         list[Any]: Éléments HTML Dash pour l'observation de la carte.
     """
     taux_sel = taux_global(communes)
+    p_sel = formater_pourcentage(taux_sel)
     diff = taux_sel - taux_national
     sens = "de plus" if diff >= 0 else "de moins"
     elements: list[Any] = [
         chiffre(formater_taux(taux_sel)),
-        " morts pour 1 000 habitants, soit ",
+        f" morts pour 1 000 habitants ({p_sel}), soit ",
         chiffre(formater_taux(abs(diff))),
         f" {sens} que la moyenne nationale.",
     ]
@@ -312,16 +329,28 @@ def _carte_france(communes: pd.DataFrame) -> list[Any] | str:
     for dep, val in taux_dep.head(nb_top).items():
         if top_el:
             top_el.append(", ")
+        p_val = formater_pourcentage(float(val))
         top_el.extend(
-            [str(dep), " (", chiffre(formater_taux(float(val))), ")"]
+            [
+                str(dep),
+                " (",
+                chiffre(formater_taux(float(val))),
+                f" ‰, {p_val})",
+            ]
         )
 
     bot_el: list[Any] = []
     for dep, val in taux_dep.tail(nb_top).items():
         if bot_el:
             bot_el.append(", ")
+        p_val = formater_pourcentage(float(val))
         bot_el.extend(
-            [str(dep), " (", chiffre(formater_taux(float(val))), ")"]
+            [
+                str(dep),
+                " (",
+                chiffre(formater_taux(float(val))),
+                f" ‰, {p_val})",
+            ]
         )
 
     return [
@@ -380,17 +409,19 @@ def interpreter_histogramme(
     moy_ponderee = taux_global(communes)
     part = float(100 * (communes["taux"] > taux_national).mean())
     nb_extr = int((communes["taux"] > 80).sum())
+    p_mediane = formater_pourcentage(mediane)
+    p_ponderee = formater_pourcentage(moy_ponderee)
 
     return [
         "Médiane de la sélection : ",
         chiffre(formater_taux(mediane)),
-        " morts pour 1 000 habitants (taux moyen pondéré : ",
+        f" morts pour 1 000 habitants ({p_mediane}, taux moyen pondéré : ",
         chiffre(formater_taux(moy_ponderee)),
-        "). ",
+        f", soit {p_ponderee}). ",
         chiffre(formater_taux(part)),
         " % des communes sont au-dessus du taux national, et ",
         chiffre(separer_milliers(nb_extr)),
-        " communes ont un taux supérieur à 80.",
+        " communes ont un taux supérieur à 80 (8,00 %).",
     ]
 
 
@@ -423,7 +454,7 @@ def interpreter_barres_tranches(communes: pd.DataFrame) -> list[Any] | str:
     if t_grande > 0:
         phrase_ratio = [
             " Les villages ont un taux ",
-            chiffre(f"{ratio:.1f}".replace(".", ",")),
+            chiffre(",".join(f"{ratio:.1f}".split("."))),
             " fois plus élevé que les grandes villes (",
             chiffre(separer_milliers(com_petite)),
             " communes pour ",
@@ -438,13 +469,28 @@ def interpreter_barres_tranches(communes: pd.DataFrame) -> list[Any] | str:
     return [
         f"Écart entre « {libelle_petite} » (",
         chiffre(formater_taux(t_petite)),
-        f") et « {libelle_grande} » (",
+        f" ‰ soit {formater_pourcentage(t_petite)}) et « {libelle_grande} » (",
         chiffre(formater_taux(t_grande)),
-        ") : ",
+        f" ‰ soit {formater_pourcentage(t_grande)}) : ",
         chiffre(formater_taux(ecart)),
         " points.",
         *phrase_ratio,
     ]
+
+
+def _correlation_pearson(donnees: pd.DataFrame) -> float:
+    """Calcule le coefficient de corrélation de Pearson part rurale vs taux.
+
+    Args:
+        donnees (pd.DataFrame): Données par département.
+
+    Returns:
+        float: Coefficient de corrélation r.
+    """
+    dx = donnees["part_rurale"] - donnees["part_rurale"].mean()
+    dy = donnees["taux"] - donnees["taux"].mean()
+    denom = ((dx**2).sum() * (dy**2).sum()) ** 0.5
+    return float((dx * dy).sum() / denom) if denom > 0 else 0.0
 
 
 def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
@@ -470,50 +516,55 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
             chiffre(formater_taux(float(dep["part_rurale"]))),
             " % de population rurale et ",
             chiffre(formater_taux(float(dep["taux"]))),
-            " morts pour 1 000 habitants.",
+            (
+                f" morts pour 1 000 habitants "
+                f"({formater_pourcentage(float(dep['taux']))})."
+            ),
         ]
 
-    dx = donnees["part_rurale"] - donnees["part_rurale"].mean()
-    dy = donnees["taux"] - donnees["taux"].mean()
-    denom = ((dx**2).sum() * (dy**2).sum()) ** 0.5
-    corr = float((dx * dy).sum() / denom) if denom > 0 else 0.0
-    corr_str = f"{corr:+.2f}".replace(".", ",")
-
+    corr = _correlation_pearson(donnees)
     plus_rural = donnees.sort_values("part_rurale", ascending=False).iloc[0]
     moins_rural = donnees.sort_values("part_rurale", ascending=True).iloc[0]
 
     elements: list[Any] = [
         "Coefficient de corrélation : r = ",
-        chiffre(corr_str),
+        chiffre(",".join(f"{corr:+.2f}".split("."))),
         ". ",
     ]
 
     var_x = float(donnees["part_rurale"].var())
     if len(donnees) >= 2 and var_x > 0:
         cov_xy = float(donnees["part_rurale"].cov(donnees["taux"]))
-        pente = cov_xy / var_x
-        hausse_10 = pente * 10.0
+        hausse_10 = (cov_xy / var_x) * 10.0
         elements.extend(
             [
                 "Chaque hausse de ",
                 chiffre("10 points"),
                 " de ruralité est associée à ",
-                chiffre(f"{hausse_10:+.1f}".replace(".", ",")),
-                " morts pour 1 000 habitants. ",
+                chiffre(",".join(f"{hausse_10:+.1f}".split("."))),
+                (
+                    f" morts pour 1 000 habitants "
+                    f"({formater_pourcentage(abs(hausse_10))}). "
+                ),
             ]
         )
 
+    t_plus = float(plus_rural["taux"])
+    t_moins = float(moins_rural["taux"])
     elements.extend(
         [
             f"Département le plus rural : {plus_rural['departement']} (",
             chiffre(formater_taux(float(plus_rural["part_rurale"]))),
             " % rural, taux ",
-            chiffre(formater_taux(float(plus_rural["taux"]))),
-            f"). Le moins rural : {moins_rural['departement']} (",
+            chiffre(formater_taux(t_plus)),
+            (
+                f" ‰ soit {formater_pourcentage(t_plus)}). "
+                f"Le moins rural : {moins_rural['departement']} ("
+            ),
             chiffre(formater_taux(float(moins_rural["part_rurale"]))),
             " % rural, taux ",
-            chiffre(formater_taux(float(moins_rural["taux"]))),
-            ").",
+            chiffre(formater_taux(t_moins)),
+            f" ‰ soit {formater_pourcentage(t_moins)}).",
         ]
     )
     return elements

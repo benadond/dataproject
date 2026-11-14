@@ -5,6 +5,10 @@ from dash import dcc, html
 
 import config
 from src.components.header import creer_header
+from src.pages.comparaison.interpretations import (
+    formater_pourcentage,
+    formater_taux,
+)
 from src.utils.common_functions import (
     filtrer_communes,
     separer_milliers,
@@ -29,7 +33,9 @@ def creer_chiffres_cles(communes: pd.DataFrame) -> html.Section:
     )
     morts = int(france["morts"].sum())
     nb_communes = len(france)
-    taux_str = f"{taux_global(france):.1f}".replace(".", ",")
+    t_global = taux_global(france)
+    taux_str = formater_taux(t_global)
+    pct_str = formater_pourcentage(t_global)
 
     return html.Section(
         [
@@ -66,7 +72,7 @@ def creer_chiffres_cles(communes: pd.DataFrame) -> html.Section:
                         className="valeur taux",
                     ),
                     html.Div(
-                        "morts pour 1 000 habitants de 1911",
+                        f"morts pour 1 000 habitants de 1911 ({pct_str})",
                         className="libelle",
                     ),
                 ],

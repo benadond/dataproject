@@ -88,7 +88,7 @@ L'application est organisée en 3 pages reliées par une barre de navigation per
 La page d'accueil introduit la problématique historique, présente la démarche méthodologique et met en valeur les **3 chiffres clés nationaux de référence** :
 - **1 200 370 morts** recensés et rattachés à une commune métropolitaine.
 - **32 992 communes** couvertes en France métropolitaine (hors territoires annexés d'Alsace-Moselle).
-- **30,3 morts pour 1 000 habitants** (taux national moyen pondéré en métropole).
+- **30,3 morts pour 1 000 habitants (3,03 %)** (taux national moyen pondéré en métropole).
 Des liens d'action rapide permettent d'accéder directement à l'espace de comparaison interactive ou aux explications méthodologiques.
 
 #### 2. Page Comparaison (`/comparaison`)
@@ -125,7 +125,7 @@ Documentation intégrée détaillant le contexte historiographique, les sources 
 | :--- | :--- | :--- |
 | **Pertes rattachées** | **1 200 370 soldats** | Soldats « Morts pour la France » nés en métropole et rattachés avec certitude à une commune. |
 | **Communes métropolitaines** | **32 992 communes** | Communes ayant un recensement valide en 1911 et hors Alsace-Moselle. |
-| **Taux national moyen** | **30,3 ‰** | Soit environ 3 soldats tués pour 100 habitants recensés en 1911. |
+| **Taux national moyen** | **30,3 ‰ (3,03 %)** | Soit environ 3 soldats tués pour 100 habitants recensés en 1911. |
 | **Âge médian au décès** | **27 ans** | Moitié des soldats morts avant 27 ans, reflet de la mobilisation massive des jeunes classes. |
 | **Année la plus meurtrière** | **1915 (325 341 morts)** | Offensives de Champagne et d'Artois ; 1914 compte 291 810 morts en seulement 5 mois. |
 
@@ -383,13 +383,13 @@ La cartographie des taux de pertes révèle des fractures spatiales majeures sur
 
 | Rang | Département | Taux de pertes | Profil territorial |
 | :---: | :--- | :---: | :--- |
-| **1** | **Lozère (48)** | **50,5 ‰** | Département rural et montagneux du Massif central |
-| **2** | **Mayenne (53)** | **44,0 ‰** | Ouest agricole bocager |
-| **3** | **Vendée (85)** | **43,1 ‰** | Ouest agricole bocager |
-| **4** | **Côtes-du-Nord (22)** | **42,4 ‰** | Bretagne rurale et maritime |
-| **5** | **Ardèche (07)** | **41,4 ‰** | Massif central rural |
+| **1** | **Lozère (48)** | **50,5 ‰ (5,05 %)** | Département rural et montagneux du Massif central |
+| **2** | **Mayenne (53)** | **44,0 ‰ (4,40 %)** | Ouest agricole bocager |
+| **3** | **Vendée (85)** | **43,1 ‰ (4,31 %)** | Ouest agricole bocager |
+| **4** | **Côtes-du-Nord (22)** | **42,4 ‰ (4,24 %)** | Bretagne rurale et maritime |
+| **5** | **Ardèche (07)** | **41,4 ‰ (4,14 %)** | Massif central rural |
 
-À l'inverse, les départements urbains et industriels enregistrent des taux très inférieurs : Bouches-du-Rhône (16,3 ‰), Rhône (17,9 ‰), Paris (21,4 ‰). Les départements d'Alsace-Moselle (Bas-Rhin 2,4 ‰, Haut-Rhin 2,8 ‰, Moselle 3,3 ‰) présentent des taux artificiellement bas en raison de leur incorporation dans l'armée allemande en 1914.
+À l'inverse, les départements urbains et industriels enregistrent des taux très inférieurs : Bouches-du-Rhône (16,3 ‰ soit 1,63 %), Rhône (17,9 ‰ soit 1,79 %), Paris (21,4 ‰ soit 2,14 %). Les départements d'Alsace-Moselle (Bas-Rhin 2,4 ‰ soit 0,24 %, Haut-Rhin 2,8 ‰ soit 0,28 %, Moselle 3,3 ‰ soit 0,33 %) présentent des taux artificiellement bas en raison de leur incorporation dans l'armée allemande en 1914.
 
 ---
 
@@ -399,10 +399,10 @@ Le calcul des taux pondérés par tranche de population en 1911 démontre une re
 
 | Tranche de population en 1911 | Taux moyen pondéré | Interprétation sociologique |
 | :--- | :---: | :--- |
-| **Moins de 500 habitants** | **38,9 ‰** | Villages très durement touchés, réservoir principal de l'infanterie |
-| **De 500 à 2 000 habitants** | **37,5 ‰** | Bourgs ruraux et petites communes agricoles |
-| **De 2 000 à 10 000 habitants** | **30,8 ‰** | Petites villes et centres d'artisanat |
-| **Plus de 10 000 habitants** | **20,1 ‰** | Grandes agglomérations urbaines et industrielles |
+| **Moins de 500 habitants** | **38,9 ‰ (3,89 %)** | Villages très durement touchés, réservoir principal de l'infanterie |
+| **De 500 à 2 000 habitants** | **37,5 ‰ (3,75 %)** | Bourgs ruraux et petites communes agricoles |
+| **De 2 000 à 10 000 habitants** | **30,8 ‰ (3,08 %)** | Petites villes et centres d'artisanat |
+| **Plus de 10 000 habitants** | **20,1 ‰ (2,01 %)** | Grandes agglomérations urbaines et industrielles |
 
 Cette surmortalité rurale s'explique par trois facteurs majeurs :
 1. **L'affectation militaire** : les paysans et ouvriers agricoles ont été massivement versés dans l'infanterie, arme de première ligne subissant plus de 80 % des pertes totales.

@@ -8,6 +8,7 @@ from src.pages.comparaison.interpretations import (
     chiffre,
     creer_observation,
     creer_resume_executif,
+    formater_pourcentage,
     formater_taux,
     interpreter_barres_tranches,
     interpreter_carte,
@@ -49,6 +50,17 @@ def test_formater_taux() -> None:
     assert formater_taux(24.34) == "24,3"
     assert formater_taux(50.0) == "50,0"
     assert formater_taux(0.0) == "0,0"
+
+
+def test_formater_pourcentage() -> None:
+    """Le pourcentage est calculé avec deux décimales, virgule et symbole %.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    assert formater_pourcentage(30.3) == "3,03 %"
+    assert formater_pourcentage(150.0) == "15,00 %"
+    assert formater_pourcentage(0.0) == "0,00 %"
 
 
 def test_separer_milliers() -> None:
