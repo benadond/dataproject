@@ -68,8 +68,8 @@ uv run python main.py
 ```
 
 - Le dashboard ouvre automatiquement votre navigateur par défaut à l'adresse **http://localhost:8050/**.
-- **Au premier lancement** : la base SQLite locale `data/db.sqlite` est construite automatiquement en téléchargeant les archives distantes, en stockant les tables brutes, puis en appliquant l'ensemble des règles de nettoyage et de validation. Cette étape initiale dure entre 2 et 3 minutes.
-- **Aux lancements suivants** : la présence de `data/db.sqlite` est détectée instantanément ; l'application démarre immédiatement en moins de 2 secondes, sans effectuer aucune requête réseau.
+- **Au premier lancement** : une connexion Internet active est indispensable pour télécharger l'ensemble des données sources brutes depuis les serveurs ministériels et institutionnels. La base SQLite locale `data/db.sqlite` (taille finale : **752,8 Mo**, soit 789 401 600 octets) est construite de façon autonome : téléchargement des archives dans `data/raw/`, enregistrement des tables brutes, nettoyage, appariement communal et validation stricte Pydantic de l'ensemble des communes. Cette étape initiale dure environ **5 minutes et 30 secondes** (durée mesurée : 337,7 s).
+- **Aux lancements suivants** : la présence et l'intégrité de `data/db.sqlite` sont détectées instantanément ; l'application démarre immédiatement en mode **100 % hors ligne** en **~11,6 secondes** (dont ~4 secondes pour le pré-calcul des cartes interactives), sans effectuer aucune requête réseau.
 
 Pour reconstruire manuellement la base de données :
 
