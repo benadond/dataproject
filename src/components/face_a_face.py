@@ -458,7 +458,7 @@ def _comparer_taux(
                 chiffre(f"{ratio} fois"),
                 f" celui de {nom_b} (",
                 chiffre(formater_taux(taux_b)),
-                f" pour 1 000, soit {pct_b}).",
+                f" pour 1 000 ({pct_b})).",
             ]
         )
     if taux_b > taux_a > 0:
@@ -471,7 +471,7 @@ def _comparer_taux(
                 chiffre(f"{ratio} fois"),
                 f" celui de {nom_a} (",
                 chiffre(formater_taux(taux_a)),
-                f" pour 1 000, soit {pct_a}).",
+                f" pour 1 000 ({pct_a})).",
             ]
         )
     return html.P(
@@ -536,16 +536,18 @@ def _comparer_ruralite(
     """
     rur_a = stats_a["part_rurale"]
     rur_b = stats_b["part_rurale"]
-    ecart = f"{abs(rur_a - rur_b):.1f}".replace(".", ",")
+    ecart = ",".join(f"{abs(rur_a - rur_b):.1f}".split("."))
+    rur_a_str = ",".join(f"{rur_a:.1f}".split(".")) + " %"
+    rur_b_str = ",".join(f"{rur_b:.1f}".split(".")) + " %"
     return html.P(
         [
             (
                 "La part de population vivant dans des communes de moins de "
                 "2 000 habitants s'élève à "
             ),
-            chiffre(f"{rur_a:.1f} %".replace(".", ",")),
+            chiffre(rur_a_str),
             f" pour {nom_a} contre ",
-            chiffre(f"{rur_b:.1f} %".replace(".", ",")),
+            chiffre(rur_b_str),
             f" pour {nom_b}, soit un écart de ",
             chiffre(f"{ecart} points"),
             ".",

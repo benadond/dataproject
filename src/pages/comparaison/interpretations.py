@@ -110,22 +110,22 @@ TEXTE_CARTE_FIXE = (
 TEXTE_HISTOGRAMME_FIXE = (
     "La distribution des communes est asymétrique : le pic se situe autour "
     "de 35 morts pour 1 000 habitants (3,50 %), au-dessus de la moyenne "
-    "nationale (30,3 ‰ soit 3,03 %). Cet écart vient du grand nombre de "
+    "nationale de 30,3 ‰ (3,03 %). Cet écart vient du grand nombre de "
     "petites communes rurales, plus touchées que les villes. Au-delà d'un "
-    "taux de 80 (8,00 %, 362 communes), l'effet des petits effectifs joue "
-    "à plein : dans un village de 100 habitants, quelques décès suffisent "
-    "à faire grimper le taux."
+    "taux de 80 ‰ (8,00 %) (362 communes), l'effet des petits effectifs "
+    "joue à plein : dans un village de 100 habitants, quelques décès "
+    "suffisent à faire grimper le taux."
 )
 
 TEXTE_BARRES_FIXE = (
     "Le taux décroît régulièrement de près de 39 pour 1 000 habitants "
     "(3,90 %) dans les communes de moins de 500 habitants à environ 20 "
-    "(2,00 %) dans les villes de plus de 10 000 habitants. Deux réalités "
-    "l'expliquent : les jeunes ruraux formaient le gros de l'infanterie, "
-    "tandis que des ouvriers restaient à l'arrière dans les usines. S'y "
-    "ajoute un effet de méthode : on compte les soldats dans leur commune "
-    "de naissance mais on rapporte à la population de 1911, ce qui "
-    "accentue l'écart."
+    "pour 1 000 habitants (2,00 %) dans les villes de plus de 10 000 "
+    "habitants. Deux réalités l'expliquent : les jeunes ruraux formaient "
+    "le gros de l'infanterie, tandis que des ouvriers restaient à l'arrière "
+    "dans les usines. S'y ajoute un effet de méthode : on compte les "
+    "soldats dans leur commune de naissance mais on rapporte à la "
+    "population de 1911, ce qui accentue l'écart."
 )
 
 TEXTE_RURALITE_FIXE = (
@@ -271,7 +271,7 @@ def _commune_la_plus_touchee(communes: pd.DataFrame) -> list[Any]:
         nom,
         " (",
         chiffre(t_c),
-        f" pour 1 000 hab., {p_c}).",
+        f" pour 1 000 hab. ({p_c})).",
     ]
 
 
@@ -335,7 +335,7 @@ def _carte_france(communes: pd.DataFrame) -> list[Any] | str:
                 str(dep),
                 " (",
                 chiffre(formater_taux(float(val))),
-                f" ‰, {p_val})",
+                f" ‰ ({p_val}))",
             ]
         )
 
@@ -349,7 +349,7 @@ def _carte_france(communes: pd.DataFrame) -> list[Any] | str:
                 str(dep),
                 " (",
                 chiffre(formater_taux(float(val))),
-                f" ‰, {p_val})",
+                f" ‰ ({p_val}))",
             ]
         )
 
@@ -415,13 +415,13 @@ def interpreter_histogramme(
     return [
         "Médiane de la sélection : ",
         chiffre(formater_taux(mediane)),
-        f" morts pour 1 000 habitants ({p_mediane}, taux moyen pondéré : ",
+        f" morts pour 1 000 habitants ({p_mediane}), taux moyen pondéré : ",
         chiffre(formater_taux(moy_ponderee)),
-        f", soit {p_ponderee}). ",
+        f" ({p_ponderee}). ",
         chiffre(formater_taux(part)),
         " % des communes sont au-dessus du taux national, et ",
         chiffre(separer_milliers(nb_extr)),
-        " communes ont un taux supérieur à 80 (8,00 %).",
+        " communes ont un taux supérieur à 80 ‰ (8,00 %).",
     ]
 
 
@@ -469,9 +469,9 @@ def interpreter_barres_tranches(communes: pd.DataFrame) -> list[Any] | str:
     return [
         f"Écart entre « {libelle_petite} » (",
         chiffre(formater_taux(t_petite)),
-        f" ‰ soit {formater_pourcentage(t_petite)}) et « {libelle_grande} » (",
+        f" ‰ ({formater_pourcentage(t_petite)})) et « {libelle_grande} » (",
         chiffre(formater_taux(t_grande)),
-        f" ‰ soit {formater_pourcentage(t_grande)}) : ",
+        f" ‰ ({formater_pourcentage(t_grande)})) : ",
         chiffre(formater_taux(ecart)),
         " points.",
         *phrase_ratio,
@@ -536,6 +536,7 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
     if len(donnees) >= 2 and var_x > 0:
         cov_xy = float(donnees["part_rurale"].cov(donnees["taux"]))
         hausse_10 = (cov_xy / var_x) * 10.0
+        h_pts = ",".join(f"{hausse_10 / 10.0:+.2f}".split("."))
         elements.extend(
             [
                 "Chaque hausse de ",
@@ -544,7 +545,7 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
                 chiffre(",".join(f"{hausse_10:+.1f}".split("."))),
                 (
                     f" morts pour 1 000 habitants "
-                    f"({formater_pourcentage(abs(hausse_10))}). "
+                    f"({h_pts} point de pourcentage). "
                 ),
             ]
         )
@@ -558,13 +559,13 @@ def interpreter_ruralite(communes: pd.DataFrame) -> list[Any] | str:
             " % rural, taux ",
             chiffre(formater_taux(t_plus)),
             (
-                f" ‰ soit {formater_pourcentage(t_plus)}). "
+                f" ‰ ({formater_pourcentage(t_plus)})). "
                 f"Le moins rural : {moins_rural['departement']} ("
             ),
             chiffre(formater_taux(float(moins_rural["part_rurale"]))),
             " % rural, taux ",
             chiffre(formater_taux(t_moins)),
-            f" ‰ soit {formater_pourcentage(t_moins)}).",
+            f" ‰ ({formater_pourcentage(t_moins)})).",
         ]
     )
     return elements
