@@ -552,13 +552,13 @@ def _observation_extremes_ruralite(
     dep_plus = nom_departement(str(plus_rural["departement"]))
     dep_moins = nom_departement(str(moins_rural["departement"]))
     return [
-        f"Département le plus rural : {dep_plus} (",
+        f"Département le plus rural : {dep_plus}, rurale à ",
         chiffre(formater_taux(float(plus_rural["part_rurale"]))),
-        " % rural), avec ",
+        " %, avec ",
         chiffre(formater_pourcentage(float(plus_rural["taux"]))),
-        f" de pertes. Le moins rural : {dep_moins} (",
+        f" de pertes. Le moins rural : {dep_moins}, rural à ",
         chiffre(formater_taux(float(moins_rural["part_rurale"]))),
-        " % rural), avec ",
+        " %, avec ",
         chiffre(formater_pourcentage(float(moins_rural["taux"]))),
         " de pertes.",
     ]
