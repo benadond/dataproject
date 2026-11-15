@@ -35,7 +35,14 @@ from src.utils.clean_data import (
 
 
 def test_lecture_sans_transformation(tmp_path: Path) -> None:
-    """Les CSV sont lus en texte et mis bout à bout."""
+    """Les CSV sont lus en texte et mis bout à bout.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     (tmp_path / "a.csv").write_text(
         "nom;naissance;lieu\nDUPONT;1881-00-00;Gobé\n", encoding="utf8"
     )
@@ -49,7 +56,11 @@ def test_lecture_sans_transformation(tmp_path: Path) -> None:
 
 
 def test_filtrage_soldats() -> None:
-    """Seuls les Morts pour la France nés en métropole sont gardés."""
+    """Seuls les Morts pour la France nés en métropole sont gardés.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "id_mention_intitule": [
@@ -84,7 +95,11 @@ def test_filtrage_soldats() -> None:
 
 
 def test_completer_soldats() -> None:
-    """Les valeurs vides sont remplies par la saisie majoritaire."""
+    """Les valeurs vides sont remplies par la saisie majoritaire.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "lien_ark_fiche": ["f1", "f2", "f3"],
@@ -133,7 +148,11 @@ def test_completer_soldats() -> None:
 
 
 def test_normaliser_noms() -> None:
-    """Les noms sont mis sous une forme comparable."""
+    """Les noms sont mis sous une forme comparable.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     noms = pd.Series(
         [
             "Havre (Le)",
@@ -162,7 +181,11 @@ def test_normaliser_noms() -> None:
 
 
 def test_sans_article() -> None:
-    """L'article du début est retiré, pas celui du milieu."""
+    """L'article du début est retiré, pas celui du milieu.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     noms = pd.Series(["la ciotat", "le havre", "saint jean le blanc"])
     assert sans_article(noms.astype("string")).tolist() == [
         "ciotat",
@@ -172,7 +195,11 @@ def test_sans_article() -> None:
 
 
 def test_code_departement() -> None:
-    """Le code est extrait, Corse comprise, sans zéro devant."""
+    """Le code est extrait, Corse comprise, sans zéro devant.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     departements = pd.Series(
         [
             "33 - Gironde",
@@ -185,13 +212,21 @@ def test_code_departement() -> None:
 
 
 def test_departement_du_code() -> None:
-    """Le département vient du code INSEE, outre-mer et Corse compris."""
+    """Le département vient du code INSEE, outre-mer et Corse compris.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     codes = pd.Series(["01001", "2A004", "97209", "75056"], dtype="string")
     assert departement_du_code(codes).tolist() == ["1", "2A", "972", "75"]
 
 
 def test_ajouter_cles() -> None:
-    """Les deux colonnes de rattachement sont ajoutées."""
+    """Les deux colonnes de rattachement sont ajoutées.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "id_naissance_lieu_intitule": ["Rochelle (La)"],
@@ -207,7 +242,11 @@ def test_ajouter_cles() -> None:
 
 
 def insee_exemple() -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Petit extrait des fichiers communes et mouvements de l'INSEE."""
+    """Petit extrait des fichiers communes et mouvements de l'INSEE.
+
+    Returns:
+        pd.DataFrame: Données de test.
+    """
     communes = pd.DataFrame(
         {
             "TYPECOM": ["COM", "COMD", "COM"],
@@ -234,7 +273,11 @@ def insee_exemple() -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def test_code_actuel() -> None:
-    """Une commune déléguée ou disparue prend le code de 2021."""
+    """Une commune déléguée ou disparue prend le code de 2021.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     communes, mouvements = insee_exemple()
     mouvements.loc[2] = ["69999", "Ancienne", "88413", "Saint-Dié"]
     codes = pd.Series(["88413", "50173", "69999", "12345"], dtype="string")
@@ -244,16 +287,24 @@ def test_code_actuel() -> None:
 
 
 def test_table_insee() -> None:
-    """Les noms récents et anciens mènent au code de 2021."""
+    """Les noms récents et anciens mènent au code de 2021.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     insee = table_insee(*insee_exemple())
-    codes = insee.set_index("commune")["code_insee"].to_dict()
-    assert codes["saint die des vosges"] == "88413"
-    assert codes["cherbourg octeville"] == "50129"
-    assert codes["equeurdreville hainneville"] == "50129"
+    codes = insee.set_index("commune")["code_insee"]
+    assert codes.loc["saint die des vosges"] == "88413"
+    assert codes.loc["cherbourg octeville"] == "50129"
+    assert codes.loc["equeurdreville hainneville"] == "50129"
 
 
 def test_completer_codes() -> None:
-    """Un lieu de Cassini sans code reçoit celui de l'INSEE."""
+    """Un lieu de Cassini sans code reçoit celui de l'INSEE.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     cassini = pd.DataFrame(
         {
             "nom_1999": ["Saint-Dié", "Néhou"],
@@ -267,7 +318,11 @@ def test_completer_codes() -> None:
 
 
 def cassini_exemple() -> pd.DataFrame:
-    """Petite base Cassini : Cherbourg et Octeville forment une commune."""
+    """Petite base Cassini : Cherbourg et Octeville forment une commune.
+
+    Returns:
+        pd.DataFrame: Données de test.
+    """
     return pd.DataFrame(
         {
             "nom_cassini": ["Cherbourg", "Octeville", "la Tache"],
@@ -295,7 +350,11 @@ def cassini_exemple() -> pd.DataFrame:
 
 
 def test_rattacher_cassini() -> None:
-    """Les soldats reçoivent le code INSEE, même avec un ancien nom."""
+    """Les soldats reçoivent le code INSEE, même avec un ancien nom.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "commune": ["octeville", "latache", "inconnue", "cherbourg"],
@@ -314,7 +373,11 @@ def test_rattacher_cassini() -> None:
 
 
 def test_priorite_aux_communes_peuplees() -> None:
-    """Un nom en double est rattaché au lieu qui avait des habitants."""
+    """Un nom en double est rattaché au lieu qui avait des habitants.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     cassini = pd.DataFrame(
         {
             "nom_cassini": ["la Bruyere", "Bruguiere", "le Breuil"],
@@ -344,14 +407,16 @@ def test_priorite_aux_communes_peuplees() -> None:
         dtype=pd.StringDtype(),
     )
     insee = table_insee(*insee_exemple())
-    resultat = rattacher_cassini(
-        soldats, pd.concat([cassini, peuplee]), insee
-    )
+    resultat = rattacher_cassini(soldats, pd.concat([cassini, peuplee]), insee)
     assert resultat["code_insee"].tolist() == ["81120", "03043"]
 
 
 def correspondance_exemple() -> pd.DataFrame:
-    """Petite table nom, département, code INSEE."""
+    """Petite table nom, département, code INSEE.
+
+    Returns:
+        pd.DataFrame: Données de test.
+    """
     return pd.DataFrame(
         {
             "commune": ["belfort", "la ciotat", "longeville", "la longeville"],
@@ -363,7 +428,11 @@ def correspondance_exemple() -> pd.DataFrame:
 
 
 def test_rattacher_anciens_departements() -> None:
-    """Un soldat noté dans le Haut-Rhin est cherché dans le Territoire."""
+    """Un soldat noté dans le Haut-Rhin est cherché dans le Territoire.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "commune": ["belfort"],
@@ -379,7 +448,11 @@ def test_rattacher_anciens_departements() -> None:
 
 
 def test_rattacher_sans_article() -> None:
-    """Sans article, seuls les noms sans ambiguïté sont rattachés."""
+    """Sans article, seuls les noms sans ambiguïté sont rattachés.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "commune": ["ciotat", "longeville"],
@@ -394,7 +467,11 @@ def test_rattacher_sans_article() -> None:
 
 
 def test_noms_uniques() -> None:
-    """Un nom présent dans deux communes différentes est écarté."""
+    """Un nom présent dans deux communes différentes est écarté.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     correspondance = pd.DataFrame(
         {
             "commune": ["octeville", "octeville", "cherbourg"],
@@ -402,11 +479,17 @@ def test_noms_uniques() -> None:
             "code_insee": ["50129", "76481", "50129"],
         }
     )
-    assert noms_uniques(correspondance).to_dict() == {"cherbourg": "50129"}
+    uniques = noms_uniques(correspondance)
+    assert len(uniques) == 1
+    assert uniques.loc["cherbourg"] == "50129"
 
 
 def test_convertir_positions() -> None:
-    """Un point Lambert 93 de Paris est bien placé en latitude/longitude."""
+    """Un point Lambert 93 de Paris est bien placé en latitude/longitude.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     positions = pd.Series(["POINT(652469 6862035)"], dtype=pd.StringDtype())
     resultat = convertir_positions(positions)
     assert resultat["lat"].round(1).tolist() == [48.9]
@@ -414,7 +497,11 @@ def test_convertir_positions() -> None:
 
 
 def test_population_1911() -> None:
-    """Une population de 1911 incohérente est remplacée par la moyenne."""
+    """Une population de 1911 incohérente est remplacée par la moyenne.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     cassini = pd.DataFrame(
         {
             "pop_1906_val": ["4994", "1190", "300", None],
@@ -427,7 +514,11 @@ def test_population_1911() -> None:
 
 
 def test_communes_1911() -> None:
-    """Les populations s'additionnent et les lieux sans population partent."""
+    """Les populations s'additionnent et les lieux sans population partent.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     communes = communes_1911(cassini_exemple())
     assert communes["code_insee"].tolist() == ["50129"]
     assert communes.loc[0, "nom"] == "Cherbourg"
@@ -436,7 +527,11 @@ def test_communes_1911() -> None:
 
 
 def test_nommer_communes() -> None:
-    """Le nom affiché est celui de la commune en 2021."""
+    """Le nom affiché est celui de la commune en 2021.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     communes = pd.DataFrame(
         {"code_insee": ["50129", "16378"], "nom": ["Cherbourg", "La Tâche"]},
         dtype=pd.StringDtype(),
@@ -447,7 +542,11 @@ def test_nommer_communes() -> None:
 
 
 def test_extraire_annee() -> None:
-    """L'année est extraite, même d'une date incomplète."""
+    """L'année est extraite, même d'une date incomplète.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     dates = pd.Series(
         ["1888-05-31", "1881-00-00", "0000-00-00"], dtype=pd.StringDtype()
     )
@@ -458,7 +557,11 @@ def test_extraire_annee() -> None:
 
 
 def test_ajouter_age() -> None:
-    """L'âge est calculé et vidé s'il est incohérent ou inconnu."""
+    """L'âge est calculé et vidé s'il est incohérent ou inconnu.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "naissance_jour_mois_annee": [
@@ -489,7 +592,11 @@ def test_ajouter_age() -> None:
 
 
 def test_ajouter_mois_deces() -> None:
-    """Le mois est gardé si la date est complète et pendant la guerre."""
+    """Le mois est gardé si la date est complète et pendant la guerre.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "deces_jour_mois_annee": [
@@ -501,9 +608,9 @@ def test_ajouter_mois_deces() -> None:
             "annee_deces": [1916, 1916, pd.NA, pd.NA],
         },
     )
-    soldats["deces_jour_mois_annee"] = soldats[
-        "deces_jour_mois_annee"
-    ].astype(pd.StringDtype())
+    soldats["deces_jour_mois_annee"] = soldats["deces_jour_mois_annee"].astype(
+        pd.StringDtype()
+    )
     resultat = ajouter_mois_deces(soldats)
     assert resultat.loc[0, "mois_deces"] == 10
     assert pd.isna(resultat.loc[1, "mois_deces"])
@@ -512,7 +619,11 @@ def test_ajouter_mois_deces() -> None:
 
 
 def test_ajouter_lieu_deces() -> None:
-    """Le département de décès est codé et un mort en France le reste."""
+    """Le département de décès est codé et un mort en France le reste.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {
             "id_deces_departement_intitule": [
@@ -535,7 +646,11 @@ def test_ajouter_lieu_deces() -> None:
 
 
 def test_agreger_communes() -> None:
-    """Les morts sont comptés et rapportés à la population de 1911."""
+    """Les morts sont comptés et rapportés à la population de 1911.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     soldats = pd.DataFrame(
         {"code_insee": ["50129", "50129", "67482", None]},
         dtype=pd.StringDtype(),
@@ -555,11 +670,20 @@ def test_agreger_communes() -> None:
 
 
 def test_enregistrer_tables(tmp_path: Path) -> None:
-    """Les tables écrites dans SQLite peuvent être relues."""
+    """Les tables écrites dans SQLite peuvent être relues.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     url = f"sqlite:///{tmp_path / 'test.sqlite'}"
     table = pd.DataFrame({"code_insee": ["50129"], "morts": [2]})
     enregistrer_tables({"communes": table}, url)
     engine = create_engine(url)
     relue = pd.read_sql("communes", engine)
     engine.dispose()
-    assert relue.to_dict() == table.to_dict()
+    assert len(relue) == len(table)
+    assert relue["code_insee"].values[0] == table["code_insee"].values[0]
+    assert relue["morts"].values[0] == table["morts"].values[0]

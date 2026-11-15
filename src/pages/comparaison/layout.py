@@ -7,7 +7,6 @@ from typing import Any
 import pandas as pd
 from dash import Dash, dcc, html
 from dash.dependencies import Input, Output
-from dash.development.base_component import Component
 
 import config
 from src.components.barres_tranches import creer_barres_tranches
@@ -43,18 +42,19 @@ from src.components.histogramme import creer_histogramme
 from src.components.morts_par_annee import creer_morts_par_annee
 from src.components.ruralite import creer_ruralite
 from src.pages.comparaison.interpretations import (
-    TEXTE_ANNEES_FIXE,
     TEXTE_BARRES_FIXE,
     TEXTE_CARTE_FIXE,
     TEXTE_HISTOGRAMME_FIXE,
     TEXTE_RURALITE_FIXE,
     creer_observation,
     creer_resume_executif,
+    formater_pourcentage,
     interpreter_barres_tranches,
     interpreter_carte,
     interpreter_histogramme,
     interpreter_morts_par_annee,
     interpreter_ruralite,
+    texte_annees_fixe,
 )
 from src.utils.common_functions import (
     afficher_etape,
@@ -92,23 +92,23 @@ def resumer(communes: pd.DataFrame) -> list[str | html.Strong]:
     Returns:
         list[str | html.Strong]: Liste de fragments de texte et balises strong.
     """
-    taux = f"{taux_global(communes):.1f}".replace(".", ",")
+    pct = formater_pourcentage(taux_global(communes))
     return [
         "Dans les ",
         html.Strong(separer_milliers(len(communes))),
         " communes retenues, ",
         html.Strong(separer_milliers(int(communes["morts"].sum()))),
         " Morts pour la France sont nés, soit ",
-        html.Strong(taux, className="taux"),
-        " pour 1 000 habitants de 1911.",
+        html.Strong(pct, className="taux"),
+        " de la population de 1911.",
     ]
 
 
 def creer_panneau(
     titre: str,
     note: str,
-    contenu: Component,
-    observation: Component | None = None,
+    contenu: Any,
+    observation: Any = None,
     classe: str = "",
 ) -> html.Section:
     """Encadre un graphique avec son titre, sa note et son observation.
@@ -116,14 +116,14 @@ def creer_panneau(
     Args:
         titre (str): Titre du panneau.
         note (str): Phrase d'explication sous le titre.
-        contenu (Component): Composant Dash à afficher.
-        observation (Component | None): Bloc d'observation optionnel.
+        contenu (Any): Composant Dash à afficher.
+        observation (Any): Bloc d'observation optionnel.
         classe (str): Classe CSS complémentaire facultative.
 
     Returns:
         html.Section: Section HTML stylisée pour le graphique.
     """
-    enfants: list[Component] = [
+    enfants: list[Any] = [
         html.H2(titre),
         html.P(note, className="note"),
         contenu,
@@ -245,7 +245,7 @@ def creer_page(
                         "l'année de leur mort.",
                         creer_graphique(ID_MORTS_PAR_ANNEE),
                         observation=creer_observation(
-                            TEXTE_ANNEES_FIXE,
+                            texte_annees_fixe(),
                             ID_OBS_ANNEES,
                         ),
                     ),
@@ -289,7 +289,7 @@ def enregistrer_callbacks(
 
     toutes_les_tranches = list(config.TRANCHES_POPULATION)
 
-    @lru_cache(maxsize=32)
+    @lru_cache(maxsize=config.CACHE_MAXSIZE_CARTES)
     def generer_carte_html(
         mode_detail: str,
         deps_tuple: tuple[str, ...],

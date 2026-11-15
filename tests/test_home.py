@@ -49,17 +49,31 @@ def liens_page(composant: Any) -> list[str]:
 
 
 def test_chiffres_cles_exacts(communes: pd.DataFrame) -> None:
-    """Les 3 chiffres clés calculés excluent l'Alsace-Moselle."""
+    """Les 3 chiffres clés calculés excluent l'Alsace-Moselle.
+
+    Args:
+        communes (pd.DataFrame): Données des communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     chiffres = creer_chiffres_cles(communes)
     contenu = texte(chiffres)
-    # 71 370 morts, 3 communes et 24,3 pour 1 000 habitants
+    # 71 370 morts, 3 communes et 2,43 %
     assert "71 370" in contenu
     assert "3" in contenu
-    assert "24,3" in contenu
+    assert "2,43" in contenu
 
 
 def test_page_accueil_liens(communes: pd.DataFrame) -> None:
-    """La page d'accueil comporte des liens vers Comparaison et À propos."""
+    """La page d'accueil comporte des liens vers Comparaison et À propos.
+
+    Args:
+        communes (pd.DataFrame): Données des communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     page = creer_page(communes)
     cibles = liens_page(page)
     assert "/comparaison" in cibles
@@ -69,7 +83,14 @@ def test_page_accueil_liens(communes: pd.DataFrame) -> None:
 def test_accueil_identique_resume_comparaison(
     communes: pd.DataFrame,
 ) -> None:
-    """Les 3 chiffres de l'accueil sont identiques au résumé par défaut."""
+    """Les 3 chiffres de l'accueil sont identiques au résumé par défaut.
+
+    Args:
+        communes (pd.DataFrame): Données des communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     toutes = list(config.TRANCHES_POPULATION)
     france = filtrer_communes(communes, [], toutes, True)
     texte_accueil = texte(creer_chiffres_cles(communes))
@@ -77,11 +98,11 @@ def test_accueil_identique_resume_comparaison(
 
     nb_communes = str(len(france))
     morts = f"{int(france['morts'].sum()):,}".replace(",", " ")
-    taux = f"{taux_global(france):.1f}".replace(".", ",")
+    pct = f"{taux_global(france) / 10:.2f}".replace(".", ",")
 
     assert nb_communes in texte_accueil
     assert nb_communes in texte_resume
     assert morts in texte_accueil
     assert morts in texte_resume
-    assert taux in texte_accueil
-    assert taux in texte_resume
+    assert pct in texte_accueil
+    assert pct in texte_resume

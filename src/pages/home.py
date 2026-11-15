@@ -5,6 +5,7 @@ from dash import dcc, html
 
 import config
 from src.components.header import creer_header
+from src.pages.comparaison.interpretations import formater_pourcentage
 from src.utils.common_functions import (
     filtrer_communes,
     separer_milliers,
@@ -29,7 +30,7 @@ def creer_chiffres_cles(communes: pd.DataFrame) -> html.Section:
     )
     morts = int(france["morts"].sum())
     nb_communes = len(france)
-    taux_str = f"{taux_global(france):.1f}".replace(".", ",")
+    pct_str = formater_pourcentage(taux_global(france))
 
     return html.Section(
         [
@@ -62,11 +63,11 @@ def creer_chiffres_cles(communes: pd.DataFrame) -> html.Section:
             html.Div(
                 [
                     html.Div(
-                        taux_str,
+                        pct_str,
                         className="valeur taux",
                     ),
                     html.Div(
-                        "morts pour 1 000 habitants de 1911",
+                        "de la population de 1911 morte pour la France",
                         className="libelle",
                     ),
                 ],
@@ -102,9 +103,9 @@ def creer_page(communes: pd.DataFrame) -> html.Div:
                                 "département. Ce nombre est ensuite rapporté "
                                 "à la population de 1911 issue des travaux "
                                 "de l'EHESS (des villages de Cassini aux "
-                                "communes d'aujourd'hui) pour obtenir un "
-                                "taux comparable de morts pour 1 000 "
-                                "habitants."
+                                "communes d'aujourd'hui) pour mesurer "
+                                "la part de la population de 1911 "
+                                "morte pour la France."
                             ),
                         ],
                         className="bloc",

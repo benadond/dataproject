@@ -3,11 +3,12 @@
 import datetime
 import gzip
 import json
+import sqlite3
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine
 
 import config
 
@@ -32,9 +33,7 @@ def formater_message(message: str, when: datetime.datetime) -> str:
     return f"{heure} {message}"
 
 
-def afficher_etape(
-    message: str, when: datetime.datetime | None = None
-) -> str:
+def afficher_etape(message: str, when: datetime.datetime | None = None) -> str:
     """Affiche un message d'étape horodaté sur la sortie standard.
 
     Suit le motif du cours avec when=None par défaut pour que l'heure soit
@@ -70,23 +69,76 @@ def formater_duree(secondes: float) -> str:
 
 
 def lire_table(nom: str, url: str = config.DB_URL) -> pd.DataFrame:
-    """Lit une table de la base SQLite."""
-    engine = create_engine(url)
-    table = pd.read_sql(nom, engine)
-    engine.dispose()
-    return table
+    """Lit une table de la base SQLite.
+
+    Args:
+        nom (str): Nom de la table à charger.
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        pd.DataFrame: Contenu de la table sous forme de DataFrame.
+    """
+    try:
+        engine = create_engine(url)
+        table = pd.read_sql(nom, engine)
+        engine.dispose()
+        return table
+    except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de la lecture de la table {nom} : {erreur}"
+        )
+        raise
+
+
+def tables_base(url: str = config.DB_URL) -> list[str]:
+    """Donne le nom des tables d'une base de données SQLite.
+
+    Args:
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        list[str]: Liste des noms de tables présentes dans la base.
+    """
+    chemin = url.replace("sqlite:///", "")
+    conn = sqlite3.connect(chemin)
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        )
+        lignes = cursor.fetchall()
+        noms = [ligne[0] for ligne in lignes]
+    except sqlite3.Error:
+        noms = []
+    conn.close()
+    return noms
 
 
 def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
-    """Donne le nom des colonnes d'une table, vide si elle n'existe pas."""
-    engine = create_engine(url)
-    inspecteur = inspect(engine)
-    noms = []
-    if inspecteur.has_table(nom):
-        for colonne in inspecteur.get_columns(nom):
-            noms.append(colonne["name"])
-    engine.dispose()
-    return noms
+    """Donne le nom des colonnes d'une table, vide si elle n'existe pas.
+
+    Args:
+        nom (str): Nom de la table SQL à inspecter.
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        list[str]: Noms des colonnes ou liste vide si la table est absente.
+    """
+    chemin = url.replace("sqlite:///", "")
+    conn = sqlite3.connect(chemin)
+    cursor = conn.cursor()
+    try:
+        cursor.execute(f"SELECT * FROM {nom} LIMIT 1")
+        _ = cursor.fetchall()
+        colonnes = (
+            [desc[0] for desc in cursor.description]
+            if cursor.description
+            else []
+        )
+    except sqlite3.Error:
+        colonnes = []
+    conn.close()
+    return colonnes
 
 
 def separer_milliers(nombre: int) -> str:
@@ -172,14 +224,20 @@ def lire_contours(
     Returns:
         dict[str, dict[str, Any]]: Contours simplifiés par code INSEE.
     """
-    with gzip.open(chemin, "rt", encoding="utf8") as fichier:
-        geojson = json.load(fichier)
-    return {
-        commune["properties"]["code"]: simplifier_coordonnees(
-            commune["geometry"]
+    try:
+        with gzip.open(chemin, "rt", encoding="utf8") as fichier:
+            geojson = json.load(fichier)
+        return {
+            commune["properties"]["code"]: simplifier_coordonnees(
+                commune["geometry"]
+            )
+            for commune in geojson["features"]
+        }
+    except Exception as erreur:
+        afficher_etape(
+            f"Erreur lors de la lecture des contours {chemin.name} : {erreur}"
         )
-        for commune in geojson["features"]
-    }
+        raise
 
 
 def _normaliser_code_departement(code: str) -> str:
@@ -261,6 +319,35 @@ def lire_contours_departements(
     return contours
 
 
+def nom_departement(
+    code: str,
+    contours_departements: dict[str, dict[str, Any]] | None = None,
+) -> str:
+    """Donne le nom du département suivi de son code entre parenthèses.
+
+    Args:
+        code (str): Code département (ex. « 48 » ou « 1 »).
+        contours_departements (dict[str, dict[str, Any]] | None): Contours.
+
+    Returns:
+        str: Libellé sous la forme « Lozère (48) ».
+    """
+    code_norm = code.lstrip("0") or code
+    code_aff = code.zfill(2)
+    contours = (
+        contours_departements
+        if contours_departements is not None
+        else (
+            lire_contours_departements()
+            if config.CONTOURS_DEPARTEMENTS_FILE.exists()
+            else {}
+        )
+    )
+    info = contours.get(code_norm) or contours.get(code) or {}
+    nom = info.get("nom", "")
+    return f"{nom} ({code_aff})" if nom else f"Département {code_aff}"
+
+
 def filtrer_communes(
     communes: pd.DataFrame,
     departements: list[str],
@@ -272,6 +359,15 @@ def filtrer_communes(
     Une liste vide de départements signifie « toute la France ». Les
     tranches, elles, sont toutes cochées au départ : n'en cocher aucune
     ne garde aucune commune.
+
+    Args:
+        communes (pd.DataFrame): Table des communes avec métadonnées.
+        departements (list[str]): Liste des codes de départements à inclure.
+        tranches (list[str]): Liste des libellés de tranches de taille.
+        exclure_annexees (bool): True pour exclure l'Alsace-Moselle.
+
+    Returns:
+        pd.DataFrame: Communes filtrées selon les critères utilisateurs.
     """
     masque = pd.Series(True, index=communes.index)
     if departements:
@@ -279,8 +375,8 @@ def filtrer_communes(
     dans_une_tranche = pd.Series(False, index=communes.index)
     for tranche in tranches:
         minimum, maximum = config.TRANCHES_POPULATION[tranche]
-        dans_une_tranche |= communes["pop_1911"].between(
-            minimum, maximum, inclusive="left"
+        dans_une_tranche |= (communes["pop_1911"] >= minimum) & (
+            communes["pop_1911"] < maximum
         )
     masque &= dans_une_tranche
     if exclure_annexees:
@@ -297,6 +393,13 @@ def filtrer_morts(
 
     Les soldats suivent ainsi tous les filtres des communes, et leur
     nombre est celui du résumé.
+
+    Args:
+        soldats (pd.DataFrame): Fiches individuelles des soldats.
+        communes (pd.DataFrame): Communes actuellement filtrées.
+
+    Returns:
+        pd.DataFrame: Soldats dont le code INSEE figure parmi les communes.
     """
     return soldats[soldats["code_insee"].isin(communes["code_insee"])]
 
@@ -306,6 +409,12 @@ def taux_global(communes: pd.DataFrame) -> float:
 
     Taux pondéré par la population, et non moyenne des taux : sinon un
     hameau de 50 habitants pèserait autant que Paris.
+
+    Args:
+        communes (pd.DataFrame): Communes considérées avec morts et pop_1911.
+
+    Returns:
+        float: Taux global pondéré pour 1 000 habitants.
     """
     population = communes["pop_1911"].sum()
     if not population:
@@ -314,11 +423,18 @@ def taux_global(communes: pd.DataFrame) -> float:
 
 
 def morts_par_annee(soldats: pd.DataFrame) -> pd.DataFrame:
-    """Compte les morts de chaque année de la guerre, même sans mort."""
+    """Compte les morts de chaque année de la guerre, même sans mort.
+
+    Args:
+        soldats (pd.DataFrame): Soldats avec colonne annee_deces.
+
+    Returns:
+        pd.DataFrame: DataFrame avec colonnes annee et morts.
+    """
     annees = range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1)
     comptage = soldats["annee_deces"].value_counts()
     comptage = comptage.reindex(annees, fill_value=0)
-    return pd.DataFrame({"annee": list(annees), "morts": comptage.to_numpy()})
+    return pd.DataFrame({"annee": list(annees), "morts": comptage.values})
 
 
 def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
@@ -327,6 +443,12 @@ def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
     Le taux est pondéré par la population (total des morts sur total des
     habitants) : il compare des groupes de Français, pas des moyennes de
     communes.
+
+    Args:
+        communes (pd.DataFrame): Communes avec pop_1911 et morts.
+
+    Returns:
+        pd.DataFrame: Statistiques agrégées par tranche de population.
     """
     bornes = [minimum for minimum, _ in config.TRANCHES_POPULATION.values()]
     tranche = pd.cut(
@@ -347,8 +469,11 @@ def taux_par_tranche(communes: pd.DataFrame) -> pd.DataFrame:
 
 
 def liste_des_mois() -> list[str]:
-    """Donne les mois de la guerre, d'août 1914 à décembre 1919, sous la
-    forme « 1914-08 »."""
+    """Donne les mois de la guerre, d'août 1914 à décembre 1919.
+
+    Returns:
+        list[str]: Mois ordonnés au format « AAAA-MM ».
+    """
     mois = []
     for annee in range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1):
         for numero in range(1, 13):
@@ -368,6 +493,13 @@ def morts_par_mois(
 
     Chaque département a une ligne pour chaque mois, même sans mort : la
     carte animée doit montrer tous les départements à chaque image.
+
+    Args:
+        soldats (pd.DataFrame): Soldats avec deces par mois et département.
+        communes (pd.DataFrame): Communes sélectionnées pour la population.
+
+    Returns:
+        pd.DataFrame: Table [departement, mois, morts, taux] pour l'animation.
     """
     # Population de 1911 de chaque département, d'après les communes retenues
     population = communes.groupby("departement")["pop_1911"].sum()
@@ -428,14 +560,36 @@ def ruralite_par_departement(communes: pd.DataFrame) -> pd.DataFrame:
         rurales.groupby("departement")["pop_1911"]
         .sum()
         .reindex(totaux["departement"], fill_value=0)
-        .to_numpy()
+        .values
     )
     totaux["pop_rurale"] = comptes_ruraux
     totaux["part_rurale"] = (
         100.0 * totaux["pop_rurale"] / totaux["pop_totale"]
     ).fillna(0.0)
-    totaux["taux"] = (
-        1000.0 * totaux["morts"] / totaux["pop_totale"]
-    ).fillna(0.0)
+    totaux["taux"] = (1000.0 * totaux["morts"] / totaux["pop_totale"]).fillna(
+        0.0
+    )
     totaux["departement"] = totaux["departement"].astype(str)
     return totaux[colonnes]
+
+
+def _regression_lineaire_ols(
+    x: pd.Series, y: pd.Series
+) -> tuple[float, float]:
+    """Calcule la pente et l'ordonnée à l'origine par les moindres carrés.
+
+    Args:
+        x (pd.Series): Variable explicative.
+        y (pd.Series): Variable à expliquer.
+
+    Returns:
+        tuple[float, float]: Pente et ordonnée à l'origine (pente, intercept).
+    """
+    dx = x - x.mean()
+    dy = y - y.mean()
+    denom = (dx**2).sum()
+    if denom == 0:
+        return 0.0, float(y.mean())
+    pente = float((dx * dy).sum() / denom)
+    intercept = float(y.mean()) - pente * float(x.mean())
+    return pente, intercept

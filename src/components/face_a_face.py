@@ -6,7 +6,6 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from dash import dcc, html
-from dash.development.base_component import Component
 
 import config
 from src.components.filtres import libelle_departement
@@ -14,7 +13,7 @@ from src.components.theme import BLEU_HORIZON, ENCRE, GARANCE, THEME
 from src.pages.comparaison.interpretations import (
     chiffre,
     creer_observation,
-    formater_taux,
+    formater_pourcentage,
 )
 from src.utils.common_functions import separer_milliers, taux_par_tranche
 
@@ -96,13 +95,12 @@ def _calculer_rang_departement(code: str, reference: pd.DataFrame) -> str:
         return "Référence"
     tot = reference.groupby("departement")[["morts", "pop_1911"]].sum()
     tot["taux"] = 1000.0 * tot["morts"] / tot["pop_1911"]
-    tri = tot.sort_values("taux", ascending=False)
-    if code not in tri.index:
+    if code not in tot.index:
         return "Hors classement"
-    pos = tri.index.get_loc(code)
-    rang = int(pos) + 1 if isinstance(pos, int) else 1
+    taux_code = float(pd.to_numeric(tot.loc[code, "taux"]))
+    rang = int((tot["taux"] > taux_code).sum()) + 1
     suffixe = "er" if rang == 1 else "e"
-    return f"{rang}{suffixe} sur {len(tri)}"
+    return f"{rang}{suffixe} sur {len(tot)}"
 
 
 def _stats_soldats(s: pd.DataFrame, morts: int, pop: int) -> dict[str, Any]:
@@ -117,8 +115,10 @@ def _stats_soldats(s: pd.DataFrame, morts: int, pop: int) -> dict[str, Any]:
         dict[str, Any]: Dictionnaire avec âge médian et profils annuels.
     """
     ages = s["age"].dropna()
-    comptes = s["annee_deces"].value_counts().reindex(
-        range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1), fill_value=0
+    comptes = (
+        s["annee_deces"]
+        .value_counts()
+        .reindex(range(config.ANNEE_DEBUT, config.ANNEE_FIN + 1), fill_value=0)
     )
     return {
         "age_median": float(ages.median()) if not ages.empty else None,
@@ -190,17 +190,17 @@ def _creer_colonne_chiffres(
         html.Div: Bloc HTML de la colonne avec ses chiffres clés.
     """
     age_str = (
-        f"{stats['age_median']:.1f} ans".replace(".", ",")
+        ",".join(f"{stats['age_median']:.1f}".split(".")) + " ans"
         if stats["age_median"] is not None
         else "—"
     )
-    taux_str = f"{stats['taux']:.1f}".replace(".", ",")
-    part_rur_str = f"{stats['part_rurale']:.1f} %".replace(".", ",")
+    pct_str = formater_pourcentage(stats["taux"])
+    part_rur_str = ",".join(f"{stats['part_rurale']:.1f}".split(".")) + " %"
     pop_str = separer_milliers(stats["pop_1911"])
     morts_str = separer_milliers(stats["morts"])
 
     metriques = [
-        ("Taux pour 1 000 hab.", taux_str, True),
+        ("Part de la population de 1911", pct_str, True),
         ("Rang national", stats["rang"], False),
         ("Morts pour la France", morts_str, False),
         ("Population en 1911", pop_str, False),
@@ -302,6 +302,11 @@ def creer_graph_annees_face(
         color="territoire",
         color_discrete_map=couleurs,
         category_orders={"territoire": categories, "annee": annees},
+        labels={
+            "annee": "Année de décès",
+            "taux": "Taux pour 1 000 hab.",
+            "territoire": "Département",
+        },
     )
     fig.update_layout(
         template=THEME,
@@ -316,7 +321,7 @@ def creer_graph_annees_face(
     )
     fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
     fig.update_yaxes(title_text="Taux pour 1 000 hab.", col=1)
-    fig.update_xaxes(title_text="")
+    fig.update_xaxes(title_text="Année de décès")
     fig.update_traces(
         hovertemplate="%{x} : <b>%{y:.1f}</b> pour 1 000 hab.<extra></extra>"
     )
@@ -363,6 +368,11 @@ def creer_graph_tranches_face(
             "territoire": categories,
             "tranche": tranches_ordre,
         },
+        labels={
+            "tranche": "Tranche de population en 1911",
+            "taux": "Taux pour 1 000 hab.",
+            "territoire": "Département",
+        },
     )
     fig.update_layout(
         template=THEME,
@@ -377,7 +387,7 @@ def creer_graph_tranches_face(
     )
     fig.for_each_annotation(lambda a: a.update(text=a.text.split("=")[-1]))
     fig.update_yaxes(title_text="Taux pour 1 000 hab.", col=1)
-    fig.update_xaxes(title_text="")
+    fig.update_xaxes(title_text="Tranche de population en 1911")
     fig.update_traces(
         hovertemplate="%{x} : <b>%{y:.1f}</b> pour 1 000 hab.<extra></extra>"
     )
@@ -387,7 +397,17 @@ def creer_graph_tranches_face(
 def _alerte_alsace(
     code_a: str, code_b: str, nom_a: str, nom_b: str
 ) -> html.P | None:
-    """Signale avec prudence la présence d'un département annexé."""
+    """Signale avec prudence la présence d'un département annexé.
+
+    Args:
+        code_a (str): Code du territoire A.
+        code_b (str): Code du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P | None: Paragraphe d'avertissement ou None si non concerné.
+    """
     annexes = {"67", "68", "57"}
     concernes: list[str] = []
     if code_a in annexes:
@@ -411,38 +431,50 @@ def _comparer_taux(
     nom_a: str,
     nom_b: str,
 ) -> html.P:
-    """Compare les taux de mortalité des deux territoires."""
+    """Compare les taux de mortalité des deux territoires.
+
+    Args:
+        stats_a (dict[str, Any]): Statistiques du territoire A.
+        stats_b (dict[str, Any]): Statistiques du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P: Paragraphe HTML comparant les taux.
+    """
     taux_a = stats_a["taux"]
     taux_b = stats_b["taux"]
+    pct_a = formater_pourcentage(taux_a)
+    pct_b = formater_pourcentage(taux_b)
     if taux_a >= taux_b > 0:
-        ratio = f"{taux_a / taux_b:.1f}".replace(".", ",")
+        ratio = ",".join(f"{taux_a / taux_b:.1f}".split("."))
         return html.P(
             [
                 f"{nom_a} enregistre un taux de ",
-                chiffre(formater_taux(taux_a)),
-                " pour 1 000 habitants, soit ",
+                chiffre(pct_a),
+                ", soit ",
                 chiffre(f"{ratio} fois"),
                 f" celui de {nom_b} (",
-                chiffre(formater_taux(taux_b)),
-                " pour 1 000).",
+                chiffre(pct_b),
+                ").",
             ]
         )
     if taux_b > taux_a > 0:
-        ratio = f"{taux_b / taux_a:.1f}".replace(".", ",")
+        ratio = ",".join(f"{taux_b / taux_a:.1f}".split("."))
         return html.P(
             [
                 f"{nom_b} enregistre un taux de ",
-                chiffre(formater_taux(taux_b)),
-                " pour 1 000 habitants, soit ",
+                chiffre(pct_b),
+                ", soit ",
                 chiffre(f"{ratio} fois"),
                 f" celui de {nom_a} (",
-                chiffre(formater_taux(taux_a)),
-                " pour 1 000).",
+                chiffre(pct_a),
+                ").",
             ]
         )
     return html.P(
         f"Les deux territoires présentent un taux similaire, "
-        f"autour de {formater_taux(taux_a)} pour 1 000 habitants."
+        f"autour de {pct_a} de la population de 1911."
     )
 
 
@@ -452,7 +484,17 @@ def _comparer_annees(
     nom_a: str,
     nom_b: str,
 ) -> html.P:
-    """Compare l'année record et la part des pertes en 1914."""
+    """Compare l'année record et la part des pertes en 1914.
+
+    Args:
+        stats_a (dict[str, Any]): Statistiques du territoire A.
+        stats_b (dict[str, Any]): Statistiques du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P: Paragraphe HTML comparant les profils chronologiques.
+    """
     annee_a = stats_a.get("annee_max") or 1914
     annee_b = stats_b.get("annee_max") or 1914
     part_1914_a = f"{stats_a['part_1914']:.1f} %".replace(".", ",")
@@ -478,19 +520,31 @@ def _comparer_ruralite(
     nom_a: str,
     nom_b: str,
 ) -> html.P:
-    """Compare la part rurale des deux territoires."""
+    """Compare la part rurale des deux territoires.
+
+    Args:
+        stats_a (dict[str, Any]): Statistiques du territoire A.
+        stats_b (dict[str, Any]): Statistiques du territoire B.
+        nom_a (str): Nom du territoire A.
+        nom_b (str): Nom du territoire B.
+
+    Returns:
+        html.P: Paragraphe HTML comparant la ruralité.
+    """
     rur_a = stats_a["part_rurale"]
     rur_b = stats_b["part_rurale"]
-    ecart = f"{abs(rur_a - rur_b):.1f}".replace(".", ",")
+    ecart = ",".join(f"{abs(rur_a - rur_b):.1f}".split("."))
+    rur_a_str = ",".join(f"{rur_a:.1f}".split(".")) + " %"
+    rur_b_str = ",".join(f"{rur_b:.1f}".split(".")) + " %"
     return html.P(
         [
             (
                 "La part de population vivant dans des communes de moins de "
                 "2 000 habitants s'élève à "
             ),
-            chiffre(f"{rur_a:.1f} %".replace(".", ",")),
+            chiffre(rur_a_str),
             f" pour {nom_a} contre ",
-            chiffre(f"{rur_b:.1f} %".replace(".", ",")),
+            chiffre(rur_b_str),
             f" pour {nom_b}, soit un écart de ",
             chiffre(f"{ecart} points"),
             ".",
@@ -503,7 +557,7 @@ def interpreter_face_a_face(
     stats_b: dict[str, Any],
     nom_a: str,
     nom_b: str,
-) -> list[Component]:
+) -> list[html.P]:
     """Rédige l'observation comparative entre deux territoires.
 
     Args:
@@ -513,7 +567,7 @@ def interpreter_face_a_face(
         nom_b (str): Libellé du territoire B.
 
     Returns:
-        list[Component]: Liste de paragraphes Dash pour l'observation.
+        list[html.P]: Liste de blocs Dash pour l'observation.
     """
     code_a = str(stats_a.get("code", ""))
     code_b = str(stats_b.get("code", ""))
@@ -526,7 +580,7 @@ def interpreter_face_a_face(
             )
         ]
 
-    paragraphes: list[Component] = []
+    paragraphes: list[html.P] = []
     alerte = _alerte_alsace(code_a, code_b, nom_a, nom_b)
     if alerte is not None:
         paragraphes.append(alerte)

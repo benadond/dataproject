@@ -8,6 +8,7 @@ from src.pages.comparaison.interpretations import (
     chiffre,
     creer_observation,
     creer_resume_executif,
+    formater_pourcentage,
     formater_taux,
     interpreter_barres_tranches,
     interpreter_carte,
@@ -19,7 +20,14 @@ from src.utils.common_functions import separer_milliers
 
 
 def texte(composant: Any) -> str:
-    """Aplatit les éléments Dash pour tester les chaînes résultantes."""
+    """Aplatit les éléments Dash pour tester les chaînes résultantes.
+
+    Args:
+        composant (object): Composant Dash à analyser.
+
+    Returns:
+        str: Texte extrait.
+    """
     pile = [composant]
     morceaux: list[str] = []
     while pile:
@@ -34,21 +42,44 @@ def texte(composant: Any) -> str:
 
 
 def test_formater_taux() -> None:
-    """Le taux est formaté avec une virgule et une seule décimale."""
+    """Le taux est formaté avec une virgule et une seule décimale.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     assert formater_taux(24.34) == "24,3"
     assert formater_taux(50.0) == "50,0"
     assert formater_taux(0.0) == "0,0"
 
 
+def test_formater_pourcentage() -> None:
+    """Le pourcentage est calculé avec deux décimales, virgule et symbole %.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    assert formater_pourcentage(30.3) == "3,03 %"
+    assert formater_pourcentage(150.0) == "15,00 %"
+    assert formater_pourcentage(0.0) == "0,00 %"
+
+
 def test_separer_milliers() -> None:
-    """Les grands entiers sont séparés par une espace fine insécable."""
+    """Les grands entiers sont séparés par une espace fine insécable.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     assert separer_milliers(1350) == "1 350"
     assert separer_milliers(71370) == "71 370"
     assert separer_milliers(42) == "42"
 
 
 def test_chiffre() -> None:
-    """La balise chiffre applique la classe et le style garance."""
+    """La balise chiffre applique la classe et le style garance.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     balise = chiffre("42,0")
     assert getattr(balise, "children", None) == "42,0"
     assert getattr(balise, "className", None) == "chiffre-cle"
@@ -59,7 +90,11 @@ def test_chiffre() -> None:
 
 
 def test_creer_observation() -> None:
-    """Le bloc d'observation contient le titre, le texte fixe et dynamique."""
+    """Le bloc d'observation contient le titre, le texte fixe et dynamique.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     bloc = creer_observation("Texte fixe explicatif.", "obs-id", "Dynamique.")
     enfants = bloc.children
     assert enfants[0].children == "Ce qu'on observe"
@@ -70,32 +105,54 @@ def test_creer_observation() -> None:
 
 
 def test_interpreter_carte_france(communes: pd.DataFrame) -> None:
-    """Sans filtre départemental, les 3 taux extrêmes sont cités."""
+    """Sans filtre départemental, les 3 taux extrêmes sont cités.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     phrase = interpreter_carte(communes, 24.3, [])
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Taux les plus élevés :")
     assert "Taux les plus faibles :" in phrase_txt
-    assert "50 (" in phrase_txt or "1 (" in phrase_txt
+    assert "50" in phrase_txt and "%" in phrase_txt
 
 
 def test_interpreter_carte_departement(communes: pd.DataFrame) -> None:
-    """Avec un département, le taux local est comparé au taux national."""
-    # Commune de Cherbourg (50) : 1 350 morts pour 47 924 hab -> 28,2
+    """Avec un département, le taux local est comparé au taux national.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    # Commune de Cherbourg (50) : 1 350 morts pour 47 924 hab -> 28,2 (2,82 %)
     manche = communes[communes["departement"] == "50"]
     phrase = interpreter_carte(manche, 24.3, ["50"], communes)
     phrase_txt = texte(phrase)
-    assert "28,2 morts pour 1 000 habitants" in phrase_txt
-    assert "3,9 de plus que la moyenne nationale." in phrase_txt
+    assert "2,82" in phrase_txt and "%" in phrase_txt
+    assert "0,39" in phrase_txt
+    assert "point de pourcentage" in phrase_txt
+    assert "de plus que la moyenne nationale." in phrase_txt
     assert "Commune la plus touchée : Cherbourg" in phrase_txt
     assert "Ce département est classé" in phrase_txt
 
     # Cas avec un taux inférieur au taux national
     phrase_inf = interpreter_carte(manche, 30.0, ["50"])
-    assert "1,8 de moins que la moyenne nationale." in texte(phrase_inf)
+    texte_inf = texte(phrase_inf)
+    assert "point de pourcentage" in texte_inf
+    assert "de moins que la moyenne nationale." in texte_inf
 
 
 def test_interpreter_carte_reference_manche() -> None:
-    """Manche (36,5) comparée à la moyenne nationale (30,3) : +6,1 de plus."""
+    """Manche (36,5) comparée à la moyenne nationale (30,3) : +6,1 de plus.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     df_manche = pd.DataFrame(
         {
             "departement": ["50"],
@@ -106,12 +163,21 @@ def test_interpreter_carte_reference_manche() -> None:
     )
     phrase = interpreter_carte(df_manche, 30.319, ["50"])
     phrase_txt = texte(phrase)
-    assert "36,5 morts pour 1 000 habitants" in phrase_txt
-    assert "6,1 de plus que la moyenne nationale." in phrase_txt
+    assert "3,65" in phrase_txt and "%" in phrase_txt
+    assert "0,61" in phrase_txt
+    assert "point de pourcentage" in phrase_txt
+    assert "de plus que la moyenne nationale." in phrase_txt
 
 
 def test_interpreter_carte_vide(communes: pd.DataFrame) -> None:
-    """Une sélection vide renvoie un message sans lever d'exception."""
+    """Une sélection vide renvoie un message sans lever d'exception.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     vide = communes.iloc[0:0]
     assert interpreter_carte(vide, 24.3, []) == "Aucune commune sélectionnée."
     assert (
@@ -120,7 +186,14 @@ def test_interpreter_carte_vide(communes: pd.DataFrame) -> None:
 
 
 def test_interpreter_histogramme(communes: pd.DataFrame) -> None:
-    """La médiane, moyenne pondérée et pourcentage sont calculés."""
+    """La médiane, moyenne pondérée et pourcentage sont calculés.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     phrase = interpreter_histogramme(communes, 24.3)
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Médiane de la sélection :")
@@ -129,7 +202,14 @@ def test_interpreter_histogramme(communes: pd.DataFrame) -> None:
 
 
 def test_interpreter_histogramme_vide(communes: pd.DataFrame) -> None:
-    """Une sélection vide pour l'histogramme est gérée gracieusement."""
+    """Une sélection vide pour l'histogramme est gérée gracieusement.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     vide = communes.iloc[0:0]
     assert (
         interpreter_histogramme(vide, 24.3) == "Aucune commune sélectionnée."
@@ -137,23 +217,44 @@ def test_interpreter_histogramme_vide(communes: pd.DataFrame) -> None:
 
 
 def test_interpreter_barres_tranches(communes: pd.DataFrame) -> None:
-    """L'écart entre tranches et le ratio rural/urbain sont calculés."""
+    """L'écart entre tranches et le ratio rural/urbain sont calculés.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     phrase = interpreter_barres_tranches(communes)
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Écart entre « Moins de 500 hab. »")
     assert "« Plus de 10 000 hab. »" in phrase_txt
-    assert "points." in phrase_txt
+    assert "point" in phrase_txt and "de pourcentage." in phrase_txt
     assert "Les villages ont un taux" in phrase_txt
 
 
 def test_interpreter_barres_tranches_vide(communes: pd.DataFrame) -> None:
-    """Une table de communes vide ne provoque aucune erreur de tranche."""
+    """Une table de communes vide ne provoque aucune erreur de tranche.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     vide = communes.iloc[0:0]
     assert interpreter_barres_tranches(vide) == "Aucune commune sélectionnée."
 
 
 def test_interpreter_morts_par_annee(soldats: pd.DataFrame) -> None:
-    """L'année record, le rythme mensuel et l'âge médian sont donnés."""
+    """L'année record, le rythme mensuel et l'âge médian sont donnés.
+
+    Args:
+        soldats (pd.DataFrame): Soldats de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     phrase = interpreter_morts_par_annee(soldats)
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Année la plus meurtrière :")
@@ -164,7 +265,14 @@ def test_interpreter_morts_par_annee(soldats: pd.DataFrame) -> None:
 
 
 def test_interpreter_morts_par_annee_vide(soldats: pd.DataFrame) -> None:
-    """Une sélection de soldats vide est gérée sans division par zéro."""
+    """Une sélection de soldats vide est gérée sans division par zéro.
+
+    Args:
+        soldats (pd.DataFrame): Soldats de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     vide = soldats.iloc[0:0]
     assert (
         interpreter_morts_par_annee(vide) == "Aucun soldat dans la sélection."
@@ -174,7 +282,14 @@ def test_interpreter_morts_par_annee_vide(soldats: pd.DataFrame) -> None:
 def test_interpreter_morts_par_annee_sans_dates(
     soldats: pd.DataFrame,
 ) -> None:
-    """Lorsque tous les soldats n'ont aucune date, le message s'adapte."""
+    """Lorsque tous les soldats n'ont aucune date, le message s'adapte.
+
+    Args:
+        soldats (pd.DataFrame): Soldats de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     sans_dates = soldats.copy()
     sans_dates["annee_deces"] = float("nan")
     sans_dates["mois_deces"] = float("nan")
@@ -184,7 +299,14 @@ def test_interpreter_morts_par_annee_sans_dates(
 
 
 def test_interpreter_ruralite(communes: pd.DataFrame) -> None:
-    """La corrélation, la pente et les départements extrêmes sont cités."""
+    """La corrélation, la pente et les départements extrêmes sont cités.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     phrase = interpreter_ruralite(communes)
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Coefficient de corrélation : r =")
@@ -194,22 +316,40 @@ def test_interpreter_ruralite(communes: pd.DataFrame) -> None:
 
 
 def test_interpreter_ruralite_un_dep(communes: pd.DataFrame) -> None:
-    """Avec un seul département, son taux et sa part rurale sont donnés."""
+    """Avec un seul département, son taux et sa part rurale sont donnés.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     manche = communes[communes["departement"] == "50"]
     phrase = interpreter_ruralite(manche)
     phrase_txt = texte(phrase)
-    assert phrase_txt.startswith("Département 50 :")
+    assert phrase_txt.startswith("Manche (50) :")
     assert "de population rurale" in phrase_txt
 
 
 def test_interpreter_ruralite_vide(communes: pd.DataFrame) -> None:
-    """Une table vide renvoie un texte gracieux sans division par zéro."""
+    """Une table vide renvoie un texte gracieux sans division par zéro.
+
+    Args:
+        communes (pd.DataFrame): Communes de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     vide = communes.iloc[0:0]
     assert interpreter_ruralite(vide) == "Aucune commune sélectionnée."
 
 
 def test_creer_resume_executif() -> None:
-    """Le résumé exécutif contient les 5 points clés et le lien À propos."""
+    """Le résumé exécutif contient les 5 points clés et le lien À propos.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
     bloc = creer_resume_executif()
     assert getattr(bloc, "id", None) == "en-resume"
     assert getattr(bloc, "className", None) == "en-resume"

@@ -7,15 +7,25 @@ from plotly.graph_objects import Figure
 from src.components.theme import BLEU_HORIZON, ENCRE, GARANCE, THEME
 
 
-def creer_histogramme(communes: pd.DataFrame, taux_national: float | None = None) -> Figure:
-    """Montre comment les communes se répartissent selon leur taux."""
+def creer_histogramme(
+    communes: pd.DataFrame, taux_national: float | None = None
+) -> Figure:
+    """Montre comment les communes se répartissent selon leur taux.
+
+    Args:
+        communes (pd.DataFrame): Données agrégées des communes.
+        taux_national (float | None): Taux national moyen pour la ligne repère.
+
+    Returns:
+        Figure: Histogramme Plotly avec distribution des taux de mortalité.
+    """
     figure = px.histogram(
         communes,
         x="taux",
         nbins=50,
         # La traîne jusqu'à 180 (des hameaux) écraserait le reste
         range_x=(0, 120),
-        labels={"taux": "Morts pour 1 000 habitants"},
+        labels={"taux": "Morts pour 1 000 habitants de 1911"},
         color_discrete_sequence=[GARANCE],
         template=THEME,
     )

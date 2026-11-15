@@ -4,7 +4,11 @@ from dash import html
 
 
 def creer_footer() -> html.Div:
-    """Crée le pied de page avec les sources et les auteurs."""
+    """Crée le pied de page avec les sources et les auteurs.
+
+    Returns:
+        html.Div: Composant Dash représentant le pied de page.
+    """
     return html.Div(
         [
             html.P(

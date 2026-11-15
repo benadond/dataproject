@@ -1,13 +1,15 @@
 """Nuage de points : corrélation entre ruralité et tribut par département."""
 
-import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 from plotly.graph_objects import Figure
 
 from src.components.theme import BLEU_HORIZON, ENCRE, GARANCE, THEME
-from src.utils.common_functions import ruralite_par_departement
+from src.utils.common_functions import (
+    _regression_lineaire_ols,
+    ruralite_par_departement,
+)
 
 
 def creer_ruralite(communes: pd.DataFrame) -> Figure:
@@ -66,11 +68,12 @@ def creer_ruralite(communes: pd.DataFrame) -> Figure:
     )
 
     if len(donnees) >= 2:
-        x_vals = donnees["part_rurale"].to_numpy(dtype=float)
-        y_vals = donnees["taux"].to_numpy(dtype=float)
-        x_min, x_max = float(np.min(x_vals)), float(np.max(x_vals))
+        x_min = float(donnees["part_rurale"].min())
+        x_max = float(donnees["part_rurale"].max())
         if x_min != x_max:
-            pente, intercept = np.polyfit(x_vals, y_vals, 1)
+            pente, intercept = _regression_lineaire_ols(
+                donnees["part_rurale"], donnees["taux"]
+            )
             figure.add_trace(
                 go.Scatter(
                     x=[x_min, x_max],
@@ -84,7 +87,10 @@ def creer_ruralite(communes: pd.DataFrame) -> Figure:
             )
 
     if len(donnees) >= 3:
-        corr = float(donnees["part_rurale"].corr(donnees["taux"]))
+        dx = donnees["part_rurale"] - donnees["part_rurale"].mean()
+        dy = donnees["taux"] - donnees["taux"].mean()
+        denom = ((dx**2).sum() * (dy**2).sum()) ** 0.5
+        corr = float((dx * dy).sum() / denom) if denom > 0 else 0.0
         texte_corr = f"Corrélation : r = {corr:+.2f}".replace(".", ",")
         figure.add_annotation(
             text=texte_corr,

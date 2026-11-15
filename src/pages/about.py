@@ -1,19 +1,32 @@
 """Page « À propos » : la méthode, les sources et les limites des données."""
 
+from typing import Any
+
 from dash import html
-from dash.development.base_component import Component
 
 import config
 
 
-def creer_section(titre: str, contenu: list[Component]) -> html.Section:
-    """Une partie de la page, avec son titre."""
+def creer_section(titre: str, contenu: list[Any]) -> html.Section:
+    """Une partie de la page, avec son titre.
+
+    Args:
+        titre (str): Titre de la section H2.
+        contenu (list[Any]): Liste des composants enfants.
+
+    Returns:
+        html.Section: Section HTML stylisée.
+    """
     return html.Section([html.H2(titre), *contenu], className="bloc")
 
 
 def creer_page_about() -> html.Main:
     """Crée la page qui explique comment le taux est calculé et ce qu'il
-    faut garder en tête pour le lire."""
+    faut garder en tête pour le lire.
+
+    Returns:
+        html.Main: Contenu principal de la page À propos.
+    """
     return html.Main(
         [
             creer_section(
@@ -24,12 +37,12 @@ def creer_page_about() -> html.Main:
                         "France » de la Première Guerre mondiale qui y sont "
                         "nés, puis on rapporte ce nombre à sa population de "
                         "1911, le dernier recensement avant la guerre. Le "
-                        "résultat est un taux de morts pour 1 000 habitants."
+                        "résultat mesure la part de la population de 1911 "
+                        "morte pour la France."
                     ),
                     html.P(
-                        "Un taux de 30 veut dire que la commune a perdu 30 "
-                        "de ses enfants pour 1 000 habitants de 1911, soit "
-                        "environ 3 % de sa population."
+                        "Un taux de 3,00 % signifie que la commune a perdu "
+                        "l'équivalent de 3 % de sa population de 1911."
                     ),
                 ],
             ),
