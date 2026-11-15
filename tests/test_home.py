@@ -59,10 +59,10 @@ def test_chiffres_cles_exacts(communes: pd.DataFrame) -> None:
     """
     chiffres = creer_chiffres_cles(communes)
     contenu = texte(chiffres)
-    # 71 370 morts, 3 communes et 24,3 pour 1 000 habitants
+    # 71 370 morts, 3 communes et 2,43 %
     assert "71 370" in contenu
     assert "3" in contenu
-    assert "24,3" in contenu
+    assert "2,43" in contenu
 
 
 def test_page_accueil_liens(communes: pd.DataFrame) -> None:
@@ -98,11 +98,11 @@ def test_accueil_identique_resume_comparaison(
 
     nb_communes = str(len(france))
     morts = f"{int(france['morts'].sum()):,}".replace(",", " ")
-    taux = f"{taux_global(france):.1f}".replace(".", ",")
+    pct = f"{taux_global(france) / 10:.2f}".replace(".", ",")
 
     assert nb_communes in texte_accueil
     assert nb_communes in texte_resume
     assert morts in texte_accueil
     assert morts in texte_resume
-    assert taux in texte_accueil
-    assert taux in texte_resume
+    assert pct in texte_accueil
+    assert pct in texte_resume

@@ -49,7 +49,6 @@ from src.pages.comparaison.interpretations import (
     creer_observation,
     creer_resume_executif,
     formater_pourcentage,
-    formater_taux,
     interpreter_barres_tranches,
     interpreter_carte,
     interpreter_histogramme,
@@ -93,17 +92,15 @@ def resumer(communes: pd.DataFrame) -> list[str | html.Strong]:
     Returns:
         list[str | html.Strong]: Liste de fragments de texte et balises strong.
     """
-    t_val = taux_global(communes)
-    taux = formater_taux(t_val)
-    pct = formater_pourcentage(t_val)
+    pct = formater_pourcentage(taux_global(communes))
     return [
         "Dans les ",
         html.Strong(separer_milliers(len(communes))),
         " communes retenues, ",
         html.Strong(separer_milliers(int(communes["morts"].sum()))),
         " Morts pour la France sont nés, soit ",
-        html.Strong(taux, className="taux"),
-        f" pour 1 000 habitants de 1911 ({pct}).",
+        html.Strong(pct, className="taux"),
+        " de la population de 1911.",
     ]
 
 

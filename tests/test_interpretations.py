@@ -58,9 +58,9 @@ def test_formater_pourcentage() -> None:
     Returns:
         None: Aucune valeur renvoyée.
     """
-    assert formater_pourcentage(30.3) == "3,03 %"
-    assert formater_pourcentage(150.0) == "15,00 %"
-    assert formater_pourcentage(0.0) == "0,00 %"
+    assert formater_pourcentage(30.3) == "3,03 %"
+    assert formater_pourcentage(150.0) == "15,00 %"
+    assert formater_pourcentage(0.0) == "0,00 %"
 
 
 def test_separer_milliers() -> None:
@@ -117,7 +117,7 @@ def test_interpreter_carte_france(communes: pd.DataFrame) -> None:
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Taux les plus élevés :")
     assert "Taux les plus faibles :" in phrase_txt
-    assert "50, avec" in phrase_txt or "1, avec" in phrase_txt
+    assert "50" in phrase_txt and "%" in phrase_txt
 
 
 def test_interpreter_carte_departement(communes: pd.DataFrame) -> None:
@@ -129,18 +129,22 @@ def test_interpreter_carte_departement(communes: pd.DataFrame) -> None:
     Returns:
         None: Aucune valeur renvoyée.
     """
-    # Commune de Cherbourg (50) : 1 350 morts pour 47 924 hab -> 28,2
+    # Commune de Cherbourg (50) : 1 350 morts pour 47 924 hab -> 28,2 (2,82 %)
     manche = communes[communes["departement"] == "50"]
     phrase = interpreter_carte(manche, 24.3, ["50"], communes)
     phrase_txt = texte(phrase)
-    assert "28,2 morts pour 1 000 habitants" in phrase_txt
-    assert "3,9 de plus que la moyenne nationale." in phrase_txt
+    assert "2,82" in phrase_txt and "%" in phrase_txt
+    assert "0,39" in phrase_txt
+    assert "point de pourcentage" in phrase_txt
+    assert "de plus que la moyenne nationale." in phrase_txt
     assert "Commune la plus touchée : Cherbourg" in phrase_txt
     assert "Ce département est classé" in phrase_txt
 
     # Cas avec un taux inférieur au taux national
     phrase_inf = interpreter_carte(manche, 30.0, ["50"])
-    assert "1,8 de moins que la moyenne nationale." in texte(phrase_inf)
+    texte_inf = texte(phrase_inf)
+    assert "point de pourcentage" in texte_inf
+    assert "de moins que la moyenne nationale." in texte_inf
 
 
 def test_interpreter_carte_reference_manche() -> None:
@@ -159,8 +163,10 @@ def test_interpreter_carte_reference_manche() -> None:
     )
     phrase = interpreter_carte(df_manche, 30.319, ["50"])
     phrase_txt = texte(phrase)
-    assert "36,5 morts pour 1 000 habitants" in phrase_txt
-    assert "6,1 de plus que la moyenne nationale." in phrase_txt
+    assert "3,65" in phrase_txt and "%" in phrase_txt
+    assert "0,61" in phrase_txt
+    assert "point de pourcentage" in phrase_txt
+    assert "de plus que la moyenne nationale." in phrase_txt
 
 
 def test_interpreter_carte_vide(communes: pd.DataFrame) -> None:
@@ -223,7 +229,7 @@ def test_interpreter_barres_tranches(communes: pd.DataFrame) -> None:
     phrase_txt = texte(phrase)
     assert phrase_txt.startswith("Écart entre « Moins de 500 hab. »")
     assert "« Plus de 10 000 hab. »" in phrase_txt
-    assert "points." in phrase_txt
+    assert "point" in phrase_txt and "de pourcentage." in phrase_txt
     assert "Les villages ont un taux" in phrase_txt
 
 
@@ -321,7 +327,7 @@ def test_interpreter_ruralite_un_dep(communes: pd.DataFrame) -> None:
     manche = communes[communes["departement"] == "50"]
     phrase = interpreter_ruralite(manche)
     phrase_txt = texte(phrase)
-    assert phrase_txt.startswith("Département 50 :")
+    assert phrase_txt.startswith("Manche (50) :")
     assert "de population rurale" in phrase_txt
 
 

@@ -37,12 +37,12 @@ def creer_page_about() -> html.Main:
                         "France » de la Première Guerre mondiale qui y sont "
                         "nés, puis on rapporte ce nombre à sa population de "
                         "1911, le dernier recensement avant la guerre. Le "
-                        "résultat est un taux de morts pour 1 000 habitants."
+                        "résultat mesure la part de la population de 1911 "
+                        "morte pour la France."
                     ),
                     html.P(
-                        "Un taux de 30 veut dire que la commune a perdu 30 "
-                        "de ses enfants pour 1 000 habitants de 1911, soit "
-                        "environ 3 % de sa population."
+                        "Un taux de 3,00 % signifie que la commune a perdu "
+                        "l'équivalent de 3 % de sa population de 1911."
                     ),
                 ],
             ),

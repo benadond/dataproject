@@ -319,6 +319,35 @@ def lire_contours_departements(
     return contours
 
 
+def nom_departement(
+    code: str,
+    contours_departements: dict[str, dict[str, Any]] | None = None,
+) -> str:
+    """Donne le nom du département suivi de son code entre parenthèses.
+
+    Args:
+        code (str): Code département (ex. « 48 » ou « 1 »).
+        contours_departements (dict[str, dict[str, Any]] | None): Contours.
+
+    Returns:
+        str: Libellé sous la forme « Lozère (48) ».
+    """
+    code_norm = code.lstrip("0") or code
+    code_aff = code.zfill(2)
+    contours = (
+        contours_departements
+        if contours_departements is not None
+        else (
+            lire_contours_departements()
+            if config.CONTOURS_DEPARTEMENTS_FILE.exists()
+            else {}
+        )
+    )
+    info = contours.get(code_norm) or contours.get(code) or {}
+    nom = info.get("nom", "")
+    return f"{nom} ({code_aff})" if nom else f"Département {code_aff}"
+
+
 def filtrer_communes(
     communes: pd.DataFrame,
     departements: list[str],

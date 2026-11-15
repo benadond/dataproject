@@ -14,7 +14,6 @@ from src.pages.comparaison.interpretations import (
     chiffre,
     creer_observation,
     formater_pourcentage,
-    formater_taux,
 )
 from src.utils.common_functions import separer_milliers, taux_par_tranche
 
@@ -191,18 +190,17 @@ def _creer_colonne_chiffres(
         html.Div: Bloc HTML de la colonne avec ses chiffres clés.
     """
     age_str = (
-        f"{stats['age_median']:.1f} ans".replace(".", ",")
+        ",".join(f"{stats['age_median']:.1f}".split(".")) + " ans"
         if stats["age_median"] is not None
         else "—"
     )
-    taux_str = formater_taux(stats["taux"])
     pct_str = formater_pourcentage(stats["taux"])
-    part_rur_str = ",".join(f"{stats['part_rurale']:.1f}".split(".")) + " %"
+    part_rur_str = ",".join(f"{stats['part_rurale']:.1f}".split(".")) + " %"
     pop_str = separer_milliers(stats["pop_1911"])
     morts_str = separer_milliers(stats["morts"])
 
     metriques = [
-        (f"Taux pour 1 000 hab. ({pct_str})", taux_str, True),
+        ("Part de la population de 1911", pct_str, True),
         ("Rang national", stats["rang"], False),
         ("Morts pour la France", morts_str, False),
         ("Population en 1911", pop_str, False),
@@ -453,12 +451,12 @@ def _comparer_taux(
         return html.P(
             [
                 f"{nom_a} enregistre un taux de ",
-                chiffre(formater_taux(taux_a)),
-                f" pour 1 000 habitants ({pct_a}), soit ",
+                chiffre(pct_a),
+                ", soit ",
                 chiffre(f"{ratio} fois"),
                 f" celui de {nom_b} (",
-                chiffre(formater_taux(taux_b)),
-                f" pour 1 000 ({pct_b})).",
+                chiffre(pct_b),
+                ").",
             ]
         )
     if taux_b > taux_a > 0:
@@ -466,18 +464,17 @@ def _comparer_taux(
         return html.P(
             [
                 f"{nom_b} enregistre un taux de ",
-                chiffre(formater_taux(taux_b)),
-                f" pour 1 000 habitants ({pct_b}), soit ",
+                chiffre(pct_b),
+                ", soit ",
                 chiffre(f"{ratio} fois"),
                 f" celui de {nom_a} (",
-                chiffre(formater_taux(taux_a)),
-                f" pour 1 000 ({pct_a})).",
+                chiffre(pct_a),
+                ").",
             ]
         )
     return html.P(
         f"Les deux territoires présentent un taux similaire, "
-        f"autour de {formater_taux(taux_a)} pour 1 000 habitants "
-        f"({pct_a})."
+        f"autour de {pct_a} de la population de 1911."
     )
 
 

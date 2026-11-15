@@ -9,7 +9,10 @@ import pandas as pd
 from branca.element import MacroElement
 from jinja2 import Template
 
-from src.pages.comparaison.interpretations import EVENEMENTS
+from src.pages.comparaison.interpretations import (
+    EVENEMENTS,
+    formater_pourcentage,
+)
 from src.utils.common_functions import separer_milliers
 
 CENTRE_FRANCE = {"lat": 46.6, "lon": 2.4}
@@ -103,7 +106,11 @@ def dictionnaire_departements(
     """
     taux_dep = taux_departements(communes)
     return {
-        str(dep): {"couleur": couleur(val), "taux": f"{val:.1f}"}
+        str(dep): {
+            "couleur": couleur(val),
+            "taux": f"{val:.1f}",
+            "pourcentage": formater_pourcentage(val),
+        }
         for dep, val in taux_dep.items()
     }
 
@@ -127,16 +134,19 @@ def creer_contours(
     for index, commune in enumerate(communes.to_dict("records")):
         code = commune["code_insee"]
         if code in contours:
+            t_com = float(commune["taux"])
             proprietes = {
                 "nom": commune["nom"],
                 "departement": commune["departement"],
                 "pop_1911": separer_milliers(commune["pop_1911"]),
                 "morts": separer_milliers(commune["morts"]),
-                "taux": f"{commune['taux']:.1f}",
-                "couleur_commune": couleur(commune["taux"]),
+                "taux": f"{t_com:.1f}",
+                "pourcentage": formater_pourcentage(t_com),
+                "couleur_commune": couleur(t_com),
             }
             if index == 0:
                 proprietes["taux_departement"] = ""
+                proprietes["pourcentage_departement"] = ""
             elements.append(
                 {
                     "type": "Feature",
@@ -185,6 +195,7 @@ def creer_contours_departements(
                         "pop_1911": separer_milliers(pop_val),
                         "morts": separer_milliers(morts_val),
                         "taux": f"{taux_val:.1f}",
+                        "pourcentage": formater_pourcentage(taux_val),
                         "couleur": couleur(taux_val),
                     },
                 }
@@ -215,13 +226,13 @@ def ajouter_departements(
         },
         highlight_function=lambda _: {"color": "#1c2431", "weight": 2.5},
         tooltip=folium.GeoJsonTooltip(
-            fields=["nom", "departement", "pop_1911", "morts", "taux"],
+            fields=["nom", "departement", "pop_1911", "morts", "pourcentage"],
             aliases=[
                 "Département :",
                 "Code :",
                 "Population en 1911 :",
                 "Morts pour la France :",
-                "Morts pour 1 000 hab. :",
+                "Part de la population de 1911 :",
             ],
             style=STYLE_INFOBULLE,
         ),
@@ -365,6 +376,8 @@ class CouleursSelonZoom(MacroElement):
                 if (departements[dep]) {
                     layer.feature.properties.taux_departement =
                         departements[dep].taux;
+                    layer.feature.properties.pourcentage_departement =
+                        departements[dep].pourcentage;
                 }
             });
 
@@ -450,16 +463,16 @@ def ajouter_communes(
                 "departement",
                 "pop_1911",
                 "morts",
-                "taux",
-                "taux_departement",
+                "pourcentage",
+                "pourcentage_departement",
             ],
             aliases=[
                 "Commune :",
                 "Département :",
                 "Population en 1911 :",
                 "Morts pour la France :",
-                "Morts pour 1 000 hab. :",
-                "Morts pour 1 000 hab. du département :",
+                "Part de la population de 1911 :",
+                "Part du département :",
             ],
             style=STYLE_INFOBULLE,
         ),

@@ -68,7 +68,7 @@ def test_resumer(communes: pd.DataFrame) -> None:
     phrase = texte(resumer(communes.iloc[[1, 3]]))
     # (1 350 + 20) morts pour (47 924 + 400) habitants
     assert phrase.startswith("Dans les 2 communes retenues, 1 370 Morts")
-    assert "28,4 pour 1 000 habitants" in phrase
+    assert "2,84" in phrase and "%" in phrase
 
 
 def test_resumer_vide(communes: pd.DataFrame) -> None:
@@ -80,7 +80,7 @@ def test_resumer_vide(communes: pd.DataFrame) -> None:
     Returns:
         None: Aucune valeur renvoyée.
     """
-    assert "0,0 pour 1 000" in texte(resumer(communes.iloc[0:0]))
+    assert "0,00" in texte(resumer(communes.iloc[0:0]))
 
 
 def test_creer_page(communes: pd.DataFrame) -> None:
@@ -267,8 +267,8 @@ def test_mettre_a_jour_departement(mettre_a_jour: Callable[..., Any]) -> None:
     assert "Paris" not in carte
     assert histogramme.layout.shapes[0].x0 == pytest.approx(24.3, abs=0.01)
     assert list(annees.data[0].y) == [0, 2, 0, 0, 0, 0]
-    assert "morts pour 1 000 habitants" in texte(obs_carte)
-    assert "Département 50" in texte(obs_ruralite)
+    assert "2,82" in texte(obs_carte) and "%" in texte(obs_carte)
+    assert "Manche (50)" in texte(obs_ruralite)
     assert note_carte == ""
 
 
@@ -388,8 +388,8 @@ def test_face_a_face_nominal(
     chiffres_txt = texte(chiffres)
     assert "Manche" in chiffres_txt
     assert "Paris" in chiffres_txt
-    assert "28,2" in chiffres_txt
-    assert "24,2" in chiffres_txt
+    assert "2,82" in chiffres_txt
+    assert "2,42" in chiffres_txt
     assert len(graph_annees.data) == 2
     assert len(graph_tranches.data) == 2
     obs_txt = texte(obs)
