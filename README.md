@@ -41,7 +41,9 @@ Projet réalisé par **David Benadon** et **Yassine Moussa** dans le cadre du co
 
 ### Vidéo de démonstration
 
-*Lien vers la vidéo de présentation du dashboard.*
+[![Vidéo de démonstration du dashboard](https://img.youtube.com/vi/3F5iXQC0ZqI/hqdefault.jpg)](https://www.youtube.com/watch?v=3F5iXQC0ZqI)
+
+Présentation vidéo du dashboard sur YouTube : https://www.youtube.com/watch?v=3F5iXQC0ZqI
 
 ### Prérequis
 

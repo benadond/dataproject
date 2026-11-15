@@ -26,6 +26,7 @@ from src.pages.home import creer_page
 from src.utils.clean_data import clean_data
 from src.utils.common_functions import (
     afficher_etape,
+    base_est_intacte,
     colonnes_table,
     lire_contours,
     lire_contours_departements,
@@ -58,6 +59,7 @@ def _base_est_a_jour() -> bool:
         config.TABLE_COMMUNES in tables_existantes
         and "mois_deces" in colonnes_cleaned
         and tables_raw_presentes
+        and base_est_intacte()
     )
 
 
@@ -84,6 +86,16 @@ def preparer_donnees() -> None:
     """
     try:
         if not _base_est_a_jour():
+            if config.DB_PATH.exists():
+                # Une base incomplète ou corrompue (« database disk image is
+                # malformed ») ferait échouer l'écriture des nouvelles
+                # tables : on la supprime, elle est entièrement
+                # reconstruite à partir des fichiers de data/raw/
+                afficher_etape(
+                    "Base de données incomplète ou corrompue : suppression "
+                    "puis reconstruction"
+                )
+                config.DB_PATH.unlink()
             afficher_etape(
                 "Base de données absente : téléchargement des sources "
                 "(plusieurs minutes la première fois)"

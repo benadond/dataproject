@@ -10,9 +10,12 @@ import pytest
 import requests
 from dash import Dash
 
+import config
+import main
 from main import creer_app, preparer_donnees
 from src.utils.clean_data import enregistrer_tables
 from src.utils.common_functions import (
+    base_est_intacte,
     colonnes_table,
     lire_contours,
     lire_table,
@@ -115,6 +118,47 @@ def test_tables_base(tmp_path: Path) -> None:
     table2 = pd.DataFrame({"b": [2]})
     enregistrer_tables({"t1": table1, "t2": table2}, url)
     assert sorted(tables_base(url)) == ["t1", "t2"]
+
+
+def test_base_est_intacte(tmp_path: Path) -> None:
+    """Détecte une base SQLite tronquée (« disk image is malformed »).
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    chemin = tmp_path / "test.sqlite"
+    url = f"sqlite:///{chemin}"
+    grande = pd.DataFrame({"a": range(20_000), "b": ["x" * 50] * 20_000})
+    enregistrer_tables({"t1": grande, "t2": grande}, url)
+    assert base_est_intacte(url)
+    tronquee = tmp_path / "tronquee.sqlite"
+    tronquee.write_bytes(chemin.read_bytes()[: chemin.stat().st_size // 2])
+    assert not base_est_intacte(f"sqlite:///{tronquee}")
+
+
+def test_base_corrompue_supprimee(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Une base incomplète ou corrompue est supprimée avant reconstruction.
+
+    Args:
+        tmp_path (Path): Répertoire temporaire de test.
+        monkeypatch (pytest.MonkeyPatch): Outil de substitution pytest.
+
+    Returns:
+        None: Aucune valeur renvoyée.
+    """
+    base = tmp_path / "db.sqlite"
+    base.write_bytes(b"pas une base sqlite")
+    monkeypatch.setattr(config, "DB_PATH", base)
+    monkeypatch.setattr(main, "_base_est_a_jour", lambda: False)
+    # Sans connexion, le téléchargement échoue : la reconstruction s'arrête
+    monkeypatch.setattr(main, "get_data", lambda: False)
+    preparer_donnees()
+    assert not base.exists()
 
 
 @pytest.mark.parametrize(

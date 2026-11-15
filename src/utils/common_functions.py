@@ -141,6 +141,26 @@ def colonnes_table(nom: str, url: str = config.DB_URL) -> list[str]:
     return colonnes
 
 
+def base_est_intacte(url: str = config.DB_URL) -> bool:
+    """Vérifie que le fichier SQLite n'est pas corrompu ni tronqué.
+
+    Args:
+        url (str): Adresse de connexion SQLAlchemy vers la base.
+
+    Returns:
+        bool: True si le contrôle d'intégrité rapide de SQLite réussit.
+    """
+    chemin = url.replace("sqlite:///", "")
+    conn = sqlite3.connect(chemin)
+    try:
+        resultat = conn.execute("PRAGMA quick_check").fetchone()
+        intacte = resultat is not None and resultat[0] == "ok"
+    except sqlite3.Error:
+        intacte = False
+    conn.close()
+    return intacte
+
+
 def separer_milliers(nombre: int) -> str:
     """Formate un entier avec des espaces fines entre les milliers.
 

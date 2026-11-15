@@ -371,8 +371,8 @@ def enregistrer_callbacks(
     )
     def mettre_a_jour(
         departements: list[str] | None,
-        tranches: list[str],
-        annexees: list[str],
+        tranches: list[str] | None,
+        annexees: list[str] | None,
         mode_detail: str | None = MODE_DEPARTEMENTS,
     ) -> list[Any]:
         """Met à jour le résumé et les graphiques selon les filtres.
@@ -388,8 +388,9 @@ def enregistrer_callbacks(
         """
         # Le composant dcc.Dropdown renvoie None tant qu'aucun choix n'est fait
         departements = departements or []
+        tranches = tranches or []
         mode = mode_detail or MODE_DEPARTEMENTS
-        exclure_annexees = VALEUR_EXCLURE in annexees
+        exclure_annexees = VALEUR_EXCLURE in (annexees or [])
         selection = filtrer_communes(
             communes, departements, tranches, exclure_annexees
         )
