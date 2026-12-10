@@ -56,7 +56,7 @@ Présentation vidéo du dashboard sur YouTube : https://www.youtube.com/watch?v=
 Clonez le dépôt Git et synchronisez l'environnement virtuel :
 
 ```bash
-git clone https://git.esiee.fr/benadond/dataproject.git
+git clone https://github.com/benadond/dataproject.git
 cd dataproject
 uv sync
 ```
